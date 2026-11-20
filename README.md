@@ -8,6 +8,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Windows, macOS, Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-555.svg)
+[![Tests](https://github.com/MultiBooruUploader/MultiBooruUploader/actions/workflows/tests.yml/badge.svg)](https://github.com/MultiBooruUploader/MultiBooruUploader/actions/workflows/tests.yml)
 
 </div>
 
@@ -170,6 +171,21 @@ folder.
 </details>
 
 ## Using it
+
+Posting takes five short steps; the sections below show each one in detail, for when you need
+it.
+
+1. [Add the image](#1-add-the-image-and-its-details): drag it onto the page, and add sources and
+   a description if you like.
+2. [Select the sites and log in](#2-select-the-sites-and-log-in): press **Save login** once, and
+   it's there next time.
+3. [Add tags and a rating](#3-add-tags-and-a-rating): one tag box for sites that share a tag
+   format, with suggestions as you type. Optional: press **Auto-Tag** to have tags suggested
+   for the image.
+4. [Check before posting](#4-check-before-posting-optional) (optional): lists anything missing,
+   without sending anything.
+5. [Post](#5-post-and-read-the-results): press **Post Image** and confirm; each result links to
+   the new post.
 
 ### 1. Add the image and its details
 
