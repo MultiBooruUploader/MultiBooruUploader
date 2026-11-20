@@ -253,8 +253,11 @@ else:
 
     def limit_self(memory_cap: int = MEMORY_CAP) -> None:
         """Called first thing in the worker, before any library is imported."""
+        # Low priority (niceness 10, or lower already). setpriority rather than os.nice: on
+        # macOS, nice() reports success as 0, not the new value, so its answer misleads.
         try:
-            os.nice(10)
+            current = os.getpriority(os.PRIO_PROCESS, 0)
+            os.setpriority(os.PRIO_PROCESS, 0, max(current, 10))
         except OSError:
             pass
         if sys.platform.startswith("linux"):

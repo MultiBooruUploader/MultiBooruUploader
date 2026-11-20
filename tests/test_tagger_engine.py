@@ -213,7 +213,9 @@ class LimitsTest(unittest.TestCase):
                     "print(k.GetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess())))")
             code_ok = str(limits.BELOW_NORMAL_PRIORITY_CLASS)
         else:
-            code = "from tagger import limits; limits.limit_self(); import os; print(os.nice(0))"
+            # getpriority reads the level itself (os.nice(0)'s answer is 0 on macOS).
+            code = ("from tagger import limits; limits.limit_self(); import os; "
+                    "print(os.getpriority(os.PRIO_PROCESS, 0))")
             code_ok = None
         rc, out = run_limited(code, 1 << 30)
         self.assertEqual(rc, 0)

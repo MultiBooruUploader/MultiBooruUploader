@@ -71,7 +71,10 @@ def system_reason(system: str | None = None, machine: str | None = None,
         ok = machine in ("amd64", "x86_64", "arm64")
     elif system == "darwin":
         # ONNX Runtime's Mac wheels need macOS 14 or newer.
-        ok = machine == "arm64" and _version(mac_version or platform.mac_ver()[0]) >= (14,)
+        # Only a version not given at all is looked up; "" means unknown (and not enough).
+        if mac_version is None:
+            mac_version = platform.mac_ver()[0]
+        ok = machine == "arm64" and _version(mac_version) >= (14,)
     elif system.startswith("linux"):
         # The wheels are manylinux_2_28: glibc 2.28 or newer (not musl, as on Alpine).
         lib, ver = libc or platform.libc_ver()
