@@ -38,7 +38,8 @@ jobs:
       - name: Install the app's libraries
         run: python -m pip install -r requirements.txt
       - name: Install Auto-Tag's libraries (the engine tests need them)
-        run: python -m pip install --only-binary :all: -r requirements-tagger.txt
+        # Quoted: an unquoted ": " (as in :all:) would read as a new YAML key.
+        run: 'python -m pip install --only-binary :all: -r requirements-tagger.txt'
       - name: Run the tests
         run: python -m unittest discover -s tests -t . -v
 
