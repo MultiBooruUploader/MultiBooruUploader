@@ -14,7 +14,7 @@ from typing import Any
 import requests
 
 APP_NAME = "MultiBooruUploader"
-APP_VERSION = "0.1"
+APP_VERSION = "0.9.0"
 # Where the sites' staff can read about the app; part of the User-Agent.
 PROJECT_URL = "https://github.com/MultiBooruUploader/MultiBooruUploader"
 
@@ -158,7 +158,7 @@ APP_USER_AGENT = f"{APP_NAME}/{APP_VERSION} (+{PROJECT_URL})"
 def build_user_agent(dest: Destination, username: str | None) -> str:
     """Descriptive User-Agent, which the sites ask API clients to send.
 
-    Example: "MultiBooruUploader/0.1 (+https://github.com/MultiBooruUploader/MultiBooruUploader;
+    Example: "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/MultiBooruUploader;
     by alice on blep.art)", on one line.
     """
     base = APP_USER_AGENT[:-1] + ";"

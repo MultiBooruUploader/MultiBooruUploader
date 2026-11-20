@@ -55,6 +55,7 @@ class VersionTests(unittest.TestCase):
                          {"version": "1.1.0", "url": RELEASES + "tag/v1.1.0"})
         self.assertEqual(updates.newer_release(release("v1.10.0"), "1.9.0")["version"], "1.10.0")
         self.assertEqual(updates.newer_release(release("v1.0.0"), "0.1")["version"], "1.0.0")
+        self.assertEqual(updates.newer_release(release("v1.0.0"), "0.9.0")["version"], "1.0.0")
         for tag in ("v1.0.0", "v0.9.9", "v1.0"):
             with self.subTest(tag=tag):
                 self.assertIsNone(updates.newer_release(release(tag), "1.0.0"))

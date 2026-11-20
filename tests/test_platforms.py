@@ -8,7 +8,7 @@ import requests
 from platforms import DESTINATIONS, UploadFile, danbooru, e621ng, philomena
 from platforms.base import RATE_LIMITED, build_user_agent, login_failed, redact, safe_https_url
 
-UA = "MultiBooruUploader/0.1 (+https://github.com/MultiBooruUploader/MultiBooruUploader;"
+UA = "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/MultiBooruUploader;"
 
 BLEP = next(d for d in DESTINATIONS if d.id == "blep")
 BEAST = next(d for d in DESTINATIONS if d.id == "beastforge")
@@ -88,10 +88,10 @@ class BaseHelperTests(unittest.TestCase):
 
     def test_user_agent(self):
         self.assertEqual(build_user_agent(BLEP, "alice"),
-                         "MultiBooruUploader/0.1 (+https://github.com/MultiBooruUploader/"
+                         "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/"
                          "MultiBooruUploader; by alice on blep.art)")
         self.assertEqual(build_user_agent(BEAST, ""),
-                         "MultiBooruUploader/0.1 (+https://github.com/MultiBooruUploader/"
+                         "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/"
                          "MultiBooruUploader; for BeastForge)")
         self.assertEqual(build_user_agent(BLEP, "  alice "), build_user_agent(BLEP, "alice"))
 
