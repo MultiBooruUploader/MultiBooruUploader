@@ -42,7 +42,10 @@ MIN_TAGS = 1  # Danbooru only warns; AIBooru's rules ask for 10+ general tags (s
 RECOMMENDED_GENERAL_TAGS = 10
 # The tag box on the page (templates/index.html, space_tag_box).
 TAG_FORMAT = "space"
-AUTOTAG_KIND = "anime"  # which Auto-Tag model suits these sites (AIBooru: AI-generated anime art)
+# The kind of tags these sites use (AIBooru: AI-generated anime art). Tags are copied only between tag boxes
+# of the same style (static/app.js), and Auto-Tag uses the tagger for that style.
+TAG_STYLE = "anime"
+AUTOTAG_KIND = TAG_STYLE  # which Auto-Tag model suits these sites
 TAG_PLACEHOLDER = "self-upload 1girl solo long_hair blue_eyes smile looking_at_viewer novelai"
 TAG_HELP = ("Separate tags with spaces and use underscores inside multi-word tags (long_hair). "
             "AIBooru uses Danbooru-style tags, unlike the other sites: 1girl, 1boy or 2girls "

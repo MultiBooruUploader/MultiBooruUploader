@@ -55,7 +55,7 @@ const box = (family) => $(`${family}_tags`).value;
   copyFrom("e621ng");
   ok(box("philomena") === "explicit, creator:gridanon, fox, solo", "BeastForge & Tantabus: " + box("philomena"));
   ok(box("shimmie") === "artist:gridanon species:fox solo", "Pawbooru: " + box("shimmie"));
-  ok(box("danbooru") === "artist:gridanon fox solo", "AIBooru: " + box("danbooru"));
+  ok(box("danbooru") === "", "AIBooru (anime tags) isn't filled from a furry box: " + box("danbooru"));
   ok(/Pawbooru \([^)]*2 converted: gridanon → artist:gridanon, fox → species:fox\)/.test(hint("e621ng")),
      "the note says what changed: " + hint("e621ng"));
   ok(/BeastForge & Tantabus \([^)]*1 converted: gridanon → creator:gridanon\)/.test(hint("e621ng")),
@@ -67,7 +67,7 @@ const box = (family) => $(`${family}_tags`).value;
   copyFrom("philomena");
   ok(box("shimmie") === "commissioner:bob character:luna artist:grid_anon species:fox", "to Pawbooru: " + box("shimmie"));
   ok(box("e621ng") === "commissioner:bob luna grid_anon fox", "to blep.art: " + box("e621ng"));
-  ok(box("danbooru") === "commissioner:bob character:luna artist:grid_anon fox", "to AIBooru: " + box("danbooru"));
+  ok(box("danbooru") === "", "nor from BeastForge & Tantabus: " + box("danbooru"));
   // And back: a character never becomes oc:, artist: becomes creator:.
   copyFrom("shimmie");
   ok(box("philomena") === "safe, commissioner:bob, luna, creator:grid anon, fox", "back from Pawbooru: " + box("philomena"));

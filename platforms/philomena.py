@@ -46,7 +46,10 @@ TAG_FORMAT = "comma"  # the rating is a tag; the box is drawn by templates/index
 # namespaces (commissioner:, editor:, prompter:, …) aren't artists, so they're copied as is.
 KIND_READ = {"creator": "artist", "artist": "artist", "oc": "character"}
 KIND_WRITE = {"artist": "creator"}
-AUTOTAG_KIND = "furry"  # which Auto-Tag model suits these sites (BeastForge and Tantabus)
+# The kind of tags these sites use (BeastForge and Tantabus). Tags are copied only between tag boxes
+# of the same style (static/app.js), and Auto-Tag uses the tagger for that style.
+TAG_STYLE = "furry"
+AUTOTAG_KIND = TAG_STYLE  # which Auto-Tag model suits these sites
 RECOMMENDED_GENERAL_TAGS = 0  # no count advice on these sites
 # The rating tags, in the order the page lists them.
 RATING_TAG_LIST = ("safe", "suggestive", "questionable", "explicit",

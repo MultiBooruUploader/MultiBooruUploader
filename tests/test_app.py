@@ -1059,6 +1059,23 @@ class TagBoxTemplateTests(unittest.TestCase):
         # Every rating radio says where it sits on the shared scale used by "Copy these tags".
         self.assertEqual(html.count('data-shared="'), 3 + 3 + 4)
 
+    def test_tag_styles(self):
+        # Tags are copied only between boxes of the same style, and Auto-Tag's tagger follows
+        # it: AIBooru's anime tags never mix with the furry sites' (static/app.js).
+        from platforms import FAMILY_MODULES
+        html = app_module.app.test_client().get("/", base_url=BASE).get_data(as_text=True)
+        styles = {family: module.TAG_STYLE for family, module in FAMILY_MODULES.items()}
+        self.assertEqual(styles, {"e621ng": "furry", "philomena": "furry", "shimmie": "furry",
+                                  "danbooru": "anime"})
+        for family, module in FAMILY_MODULES.items():
+            with self.subTest(family=family):
+                self.assertEqual(module.AUTOTAG_KIND, module.TAG_STYLE)
+                self.assertIn(f'data-family="{family}" data-short="', html)
+                self.assertRegex(html, rf'data-family="{family}" data-short="[^"]*" '
+                                       rf'data-tag-style="{module.TAG_STYLE}"')
+        self.assertIn("Copy these tags to the other furry tag boxes →", html)
+        self.assertNotIn("Copy these tags to the other tag boxes", html)
+
 class PasswordCredentialTests(unittest.TestCase):
     """Pawbooru asks for an account password (no API keys), kept exactly as typed."""
 

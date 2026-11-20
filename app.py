@@ -217,6 +217,8 @@ def index():
                              "kind_read": getattr(module, "KIND_READ", {}),
                              "kind_write": getattr(module, "KIND_WRITE", {}),
                              "autotag_kind": getattr(module, "AUTOTAG_KIND", ""),
+                             # Copying tags only between boxes of the same style ("" = none).
+                             "tag_style": getattr(module, "TAG_STYLE", ""),
                              "placeholder": getattr(module, "TAG_PLACEHOLDER", ""),
                              "tag_help": getattr(module, "TAG_HELP", ""),
                              "ratings": getattr(module, "RATING_CHOICES", ()),

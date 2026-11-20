@@ -36,7 +36,10 @@ RECOMMENDED_GENERAL_TAGS = 10  # the sites' uploader asks for confirmation below
 MAX_SOURCES = 10
 # The tag box on the page (templates/index.html, space_tag_box).
 TAG_FORMAT = "space"
-AUTOTAG_KIND = "furry"  # which Auto-Tag model suits these sites (blep.art and floofgens)
+# The kind of tags these sites use (blep.art and floofgens). Tags are copied only between tag boxes
+# of the same style (static/app.js), and Auto-Tag uses the tagger for that style.
+TAG_STYLE = "furry"
+AUTOTAG_KIND = TAG_STYLE  # which Auto-Tag model suits these sites
 TAG_PLACEHOLDER = "artist_name anthro fox solo standing orange_fur smile outside"
 TAG_HELP = ("Separate tags with spaces and use underscores inside multi-word tags (orange_fur). "
             "Include the artist, characters, species, body type (anthro, feral, …) and any "

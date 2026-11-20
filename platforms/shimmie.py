@@ -48,7 +48,10 @@ MIN_TAGS = 1  # Shimmie needs one tag; Pawbooru's posts typically have many more
 RECOMMENDED_GENERAL_TAGS = 10
 # The tag box on the page (templates/index.html, space_tag_box).
 TAG_FORMAT = "space"
-AUTOTAG_KIND = "furry"  # which Auto-Tag model suits these sites (Pawbooru)
+# The kind of tags these sites use (Pawbooru). Tags are copied only between tag boxes
+# of the same style (static/app.js), and Auto-Tag uses the tagger for that style.
+TAG_STYLE = "furry"
+AUTOTAG_KIND = TAG_STYLE  # which Auto-Tag model suits these sites
 TAG_PLACEHOLDER = "artist:name species:fox anthro solo standing orange_fur smile"
 TAG_HELP = "Separate tags with spaces and use underscores inside multi-word tags (orange_fur)."
 RATING_CHOICES = SQE_RATINGS

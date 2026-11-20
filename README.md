@@ -43,7 +43,7 @@ shows you a link to every new post. It's a small app that runs on your own compu
 
 - **One form, six sites.** Drag, paste or choose an image, then pick the sites to post to.
 - **Each site gets its own format.** Tags, ratings and the description are converted for each
-  site; one button copies your tags between tag boxes.
+  site; one button copies your tags between the furry sites' tag boxes.
 - **Duplicate checks.** If a site already has the image, you get a link to the existing post
   instead of a second copy, and sites you've posted to are deselected so you don't post twice by accident.
 - **Tag suggestions as you type.** Matching tags from the sites you selected, with how often
@@ -344,9 +344,11 @@ together, such as `safe` and `explicit`, the counter says so and marks them in a
   </picture>
 </p>
 
-When you post to sites with different tag formats, the **Copy these tags to …** button under
-the rating converts your tags and rating into the other boxes' formats. It appears once you've
-selected sites with different tag boxes.
+When you post to furry sites with different tag formats, the **Copy these tags to …** button
+under the rating converts your tags and rating into the other boxes' formats. It appears once
+you've selected furry sites with different tag boxes. AIBooru uses anime-style tags, which differ
+from the furry sites', so tags aren't copied to or from its box; its **Auto-Tag** suggests
+anime-style tags instead.
 
 > [!TIP]
 > When the app knows a tag's kind, **Copy these tags to …** gives it the other site's prefix

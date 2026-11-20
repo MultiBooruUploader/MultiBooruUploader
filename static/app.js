@@ -82,11 +82,24 @@
       el.hidden = !active.has(el.dataset.familyFields);
     }
     for (const row of form.querySelectorAll("[data-convert-from]")) {
-      const targets = convertTargets(row.dataset.convertFrom);
-      row.hidden = !active.has(row.dataset.convertFrom) || targets.length === 0;
+      const from = row.dataset.convertFrom;
+      const targets = convertTargets(from);
+      // Selected boxes whose tags are of another style (furry, anime): never copied.
+      const otherStyles = [...new Set([...active].filter((f) => f !== from && tagArea(f) &&
+        !sameStyle(from, f)).map(tagStyle))];
+      const style = tagStyle(from);
+      const note = row.querySelector(".convert-note");
+      const noting = targets.length === 0 && otherStyles.length > 0;
+      row.hidden = !active.has(from) || (targets.length === 0 && !noting);
+      for (const el of row.querySelectorAll("button, .hint")) el.hidden = noting;
+      if (note) {
+        note.hidden = !noting;
+        note.textContent = noting ? `Tags aren't copied between the ${style || "other"} and ` +
+          `${otherStyles.map((s) => s || "other").join(" and ")} sites' boxes: their tags differ.` : "";
+      }
       row.querySelector("button").textContent = targets.length === 1
         ? `Copy these tags to the ${familyShort(targets[0])} box →`
-        : "Copy these tags to the other tag boxes →";
+        : `Copy these tags to the other ${style ? style + " " : ""}tag boxes →`;
     }
     allTagHints();  // per-site rules (body-type, artist tag) follow the selected sites
     updateFileWarnings();
@@ -660,9 +673,17 @@
     const fs = form.querySelector(`fieldset.family[data-family="${family}"]`);
     return fs ? fs.dataset.short : family;
   }
+  // A group's tag style ("furry", "anime"; "" if none). Tags are copied only between boxes of
+  // the same style: furry and anime sites use different tags, and a site may create any tag
+  // it doesn't have yet.
+  function tagStyle(family) {
+    const fs = form.querySelector(`fieldset.family[data-family="${family}"]`);
+    return fs ? fs.dataset.tagStyle || "" : "";
+  }
+  function sameStyle(a, b) { return tagStyle(a) !== "" && tagStyle(a) === tagStyle(b); }
   // The other ticked groups whose tag box this box can be copied into.
   function convertTargets(from) {
-    return [...activeFamilies()].filter((f) => f !== from && tagArea(f));
+    return [...activeFamilies()].filter((f) => f !== from && tagArea(f) && sameStyle(from, f));
   }
 
   // Fill every other ticked group's box from this one. One confirmation covers any boxes

@@ -31,30 +31,25 @@ const { w, d, $, tick, confirms } = load({
   db.value = "1girl solo"; db.dispatchEvent(new w.Event("input"));
   ok(/10\+ general tags expected/.test($("danbooru_tag_status").textContent), "AIBooru tag hint: " + $("danbooru_tag_status").textContent);
 
-  // danbooru -> philomena: sensitive -> suggestive
+  // AIBooru (anime tags) and the furry boxes don't copy to each other: the button gives way
+  // to a note, and its tags and rating stay where they are.
   tick("tantabus");
   d.querySelector('input[name="danbooru_rating"][value="s"]').checked = true;
   db.value = "long_hair blue_eyes smile";
   d.querySelector('button.convert[data-from="danbooru"]').click();
-  ok($("philomena_tags").value === "suggestive, long hair, blue eyes, smile", "db->pm: " + $("philomena_tags").value);
-
-  // philomena -> danbooru: questionable tag sets Questionable
+  ok($("philomena_tags").value === "", "AIBooru -> BeastForge & Tantabus: nothing copied: " + $("philomena_tags").value);
+  ok(/furry/.test(d.querySelector('[data-convert-from="danbooru"] .convert-note').textContent), "AIBooru's box explains why");
   $("philomena_tags").value = "questionable, red fox, safe";
   d.querySelector('button.convert[data-from="philomena"]').click();
-  ok(db.value === "red_fox", "pm->db tags: " + db.value);
-  ok(d.querySelector('input[name="danbooru_rating"]:checked').value === "q", "pm->db rating q");
-  ok(confirms.length === 1, "confirm before replacing non-empty box");
+  ok(db.value === "long_hair blue_eyes smile", "BeastForge & Tantabus -> AIBooru: unchanged: " + db.value);
+  ok(d.querySelector('input[name="danbooru_rating"]:checked').value === "s", "AIBooru rating unchanged");
+  ok(confirms.length === 0, "no confirmation: nothing to replace");
 
-  // danbooru -> e621ng: sensitive -> Questionable; general -> Safe
+  // Between furry boxes the rating still converts: Questionable from BeastForge -> blep.art.
   tick("blep");
-  d.querySelector('input[name="danbooru_rating"][value="s"]').checked = true;
-  db.value = "a_b c";
-  d.querySelector('button.convert[data-from="danbooru"]').click();
-  ok($("e621ng_tags").value === "a_b c", "db->e6 tags copied straight");
-  ok(d.querySelector('input[name="e621ng_rating"]:checked').value === "q", "Sensitive -> Questionable");
-  d.querySelector('input[name="e621ng_rating"][value="s"]').checked = true;
-  d.querySelector('button.convert[data-from="e621ng"]').click();
-  ok(d.querySelector('input[name="danbooru_rating"]:checked').value === "g", "Safe -> General");
+  d.querySelector('button.convert[data-from="philomena"]').click();
+  ok($("e621ng_tags").value === "red_fox", "pm->e6 tags: " + $("e621ng_tags").value);
+  ok(d.querySelector('input[name="e621ng_rating"]:checked').value === "q", "questionable -> Questionable");
 
   // description counter: bytes, shown as characters; the note only when some count as more
   $("description").value = "é".repeat(10); $("description").dispatchEvent(new w.Event("input"));
