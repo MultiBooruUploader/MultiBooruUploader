@@ -1,0 +1,65 @@
+# Runs the automated tests on every push and pull request, and from the Actions tab.
+# Nothing here uses secrets or any site: the tests use made-up logins and never connect out.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Read-only access to the repository, nothing else.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels a run that hasn't finished.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        # The oldest supported Python, and the recommended one (README.md).
+        python: ["3.11", "3.14"]
+    steps:
+      # Each outside action is pinned to an exact commit; the comment names its version.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the app's libraries
+        run: python -m pip install -r requirements.txt
+      - name: Install Auto-Tag's libraries (the engine tests need them)
+        run: python -m pip install --only-binary :all: -r requirements-tagger.txt
+      - name: Run the tests
+        run: python -m unittest discover -s tests -t . -v
+
+  page:
+    name: Page checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "22"
+      - name: Install the app's libraries
+        run: python -m pip install -r requirements.txt
+      - name: Install jsdom (exact versions from package-lock.json)
+        working-directory: tests/page
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run the page checks
+        run: python tests/page/run_page_checks.py

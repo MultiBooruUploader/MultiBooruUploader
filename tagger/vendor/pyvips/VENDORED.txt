@@ -1,0 +1,4 @@
+pyvips 3.2.0, copied unchanged from its source archive on PyPI
+(https://pypi.org/project/pyvips/3.2.0/), whose SHA-256 is
+5fa47cdce4e7f450747c118c12fde913e0710850c6015d8ec4f5af490003a347.
+Only the package's .py files and LICENSE.txt are copied (not pyvips_build.py or the .pyi type stubs).

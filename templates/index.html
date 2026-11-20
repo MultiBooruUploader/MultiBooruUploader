@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="description" content="Upload an image to multiple booru sites at once.">
+  <title>MultiBooruUploader</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{#- The tag box for a space-separated engine (e621ng, Shimmie, Danbooru). The text and the
+    rating choices come from the engine's adapter (TAG_PLACEHOLDER, TAG_HELP, RATING_CHOICES,
+    RATING_HELP); data-shared on each rating is its place on the scale "Copy these tags" uses. #}
+{#- Auto-Tag (static/app.js): a button in the tag box's label row, and the area under the tag
+    counter for the approval, the download, the result and Undo. #}
+{% macro autotag_button(family) %}
+{#- Clickable even when it can't run: a click says why (static/app.js, aria-disabled). #}
+{%- if family.autotag_kind %}<button type="button" class="secondary autotag" data-family="{{ family.id }}" data-kind="{{ family.autotag_kind }}" aria-disabled="true" title="Add an image first"><svg class="autotag-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9z"/><path d="M18 13.5l.95 2.55 2.55.95-2.55.95L18 20.5l-.95-2.55-2.55-.95 2.55-.95z"/></svg><span class="autotag-label">Auto-Tag</span></button>{% endif %}
+{%- endmacro %}
+{% macro autotag_status(family) %}
+{%- if family.autotag_kind %}<div class="autotag-status" id="{{ family.id }}_autotag" role="status" hidden></div>{% endif %}
+{%- endmacro %}
+{#- Links to the sites' own tagging and rating help, under each tag box. #}
+{% macro site_guides(family) %}
+{%- set guided = family.destinations|selectattr("tag_guide_url")|list %}
+{%- if guided %}
+        <p class="help site-guides">Site guides:
+          {%- for dest in guided %}{% if not loop.first %}{% if loop.previtem.rating_guide_url and loop.previtem.rating_guide_url != loop.previtem.tag_guide_url %};{% else %} ·{% endif %}{% endif %}
+          {%- if dest.rating_guide_url and dest.rating_guide_url != dest.tag_guide_url %} {{ dest.name }}:
+          <a href="{{ dest.tag_guide_url }}" target="_blank" rel="noopener noreferrer">tags ↗</a> ·
+          <a href="{{ dest.rating_guide_url }}" target="_blank" rel="noopener noreferrer">ratings ↗</a>
+          {%- elif dest.rating_guide_url %}
+          <a href="{{ dest.tag_guide_url }}" target="_blank" rel="noopener noreferrer">{{ dest.name }} ↗</a>
+          {%- else %} {{ dest.name }}:
+          <a href="{{ dest.tag_guide_url }}" target="_blank" rel="noopener noreferrer">tagging guidelines ↗</a>
+          {%- endif %}{% endfor %}</p>
+{%- endif %}
+{%- endmacro %}
+{% macro space_tag_box(family) %}
+        <div class="label-row">
+          <label for="{{ family.id }}_tags">Tags for {{ family.short }} <span class="hint">space-separated · {{ family.recommended }}+ general tags expected</span></label>
+          {{ autotag_button(family) }}
+        </div>
+        <textarea id="{{ family.id }}_tags" name="{{ family.id }}_tags" rows="4" spellcheck="false" data-tag-format="space"
+                  data-kind-read='{{ family.kind_read|tojson }}' data-kind-write='{{ family.kind_write|tojson }}'
+                  placeholder="{{ family.placeholder }}" data-autofit></textarea>
+        <div class="tag-status" id="{{ family.id }}_tag_status" data-min="{{ family.min_tags }}" data-recommended="{{ family.recommended }}"></div>
+        {{ autotag_status(family) }}
+        <p class="help tag-help">{{ family.tag_help }}{% if suggest_tags %} Suggestions come from the selected sites as you type.{% endif %}</p>
+        {% if family.site_help %}
+        <ul class="help site-tag-help">
+          {% for dest in family.site_help %}
+          <li><strong>{{ dest.name }}:</strong> {{ dest.tag_help }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        <div class="radio-row" role="radiogroup" aria-labelledby="{{ family.id }}-rating-label">
+          <span class="radio-label" id="{{ family.id }}-rating-label">Rating</span>
+          {% for value, label, css, shared in family.ratings %}
+          <label class="{{ css }}"><input type="radio" name="{{ family.id }}_rating" value="{{ value }}" data-shared="{{ shared }}"> {{ label }}</label>
+          {% endfor %}
+        </div>
+        <p class="help">{{ family.rating_help }}</p>
+        {{- site_guides(family) }}
+{%- endmacro %}
+<main>
+  <!-- The update notice (static/app.js, updates.py): shown only when GitHub has a newer release. -->
+  <div id="update-banner" class="update-banner" role="status" hidden>
+    <span id="update-text"></span>
+    <a id="update-link" target="_blank" rel="noopener noreferrer">See what's new and download</a>
+    <button type="button" id="update-dismiss" class="secondary small">Dismiss</button>
+  </div>
+  <h1><img class="app-icon" src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="32" height="32"> MultiBooruUploader
+    <span class="tagline">— Upload an image to multiple booru sites at once.</span></h1>
+  <header class="intro">
+  <p class="steps">Add your image and its details, select the sites to post to and fill in their tags (Auto-Tag can suggest them), then press Post Image.</p>
+  <div class="intro-row">
+    <p class="note">Runs only on this computer. Logins are {% if store_available %}saved only if you press Save login{% else %}never saved{% endif %}.</p>
+    {#- The theme switch: static/theme.js sets the theme, static/app.js runs the switch. The
+        knob shows the current theme; the other one shows faintly on the track. #}
+    {%- set sun %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>{% endset %}
+    {%- set moon %}<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>{% endset %}
+    <button type="button" id="theme-toggle" class="theme-toggle" role="switch" aria-checked="false"
+            aria-label="Dark theme" title="Light or dark theme">
+      <span class="theme-icon sun" aria-hidden="true">{{ sun }}</span><span class="theme-icon moon" aria-hidden="true">{{ moon }}</span>
+      <span class="theme-knob" aria-hidden="true"><span class="knob-sun">{{ sun }}</span><span class="knob-moon">{{ moon }}</span></span>
+    </button>
+  </div>
+  </header>
+
+  <!-- data-suggest: tag suggestions as you type, [suggestions] in settings.toml (static/app.js).
+       data-highlight-tags: a box drawn around each tag, [tag_boxes] in settings.toml. -->
+  <form id="upload-form" data-max-mb="{{ max_upload_mb }}" data-suggest="{{ 'on' if suggest_tags else 'off' }}" data-suggest-colors="{{ 'on' if suggest_colors else 'off' }}" data-highlight-tags="{{ 'on' if highlight_tags else 'off' }}" autocomplete="off">
+    <fieldset data-section="image">
+      <legend>Image</legend>
+
+      <span class="field-label" id="file-label">File</span>
+      <label class="dropzone" id="dropzone" for="file" aria-labelledby="file-label">
+        <input type="file" id="file" name="file" class="visually-hidden">
+        <span class="dz-prompt" id="dz-prompt">Drag an image here, paste one (Ctrl+V), or <u>click to choose a file</u></span>
+        <span class="dz-preview" id="dz-preview" hidden>
+          <img id="dz-image" alt="Preview of the selected image" hidden>
+          <span class="dz-name" id="dz-name"></span>
+        </span>
+      </label>
+      <p class="help">One image per post, up to {{ max_upload_mb }} MB.
+        {% for sentence in file_type_help %}{{ sentence }}{% if not loop.last %} {% endif %}{% endfor %}</p>
+      <div class="warnings" id="file-warnings" hidden></div>
+
+      <div class="label-row">
+        <label for="source-1">Sources <span class="hint">optional · up to {{ max_sources }}</span></label>
+        <button type="button" class="secondary small" id="add-source">Add another source</button>
+      </div>
+      <div class="source-list" id="source-list" data-max="{{ max_sources }}">
+        <div class="source-row">
+          <input type="text" inputmode="url" id="source-1" name="sources" class="source"
+                 placeholder="https://example.com/artist/post/12345" aria-label="Source 1">
+        </div>
+      </div>
+      <div class="tag-status" id="sources_status" aria-live="polite"></div>
+      <p class="help">Links like the artist's page or the post where you found it. Leave empty only if the image hasn't been posted online before. AIBooru and Pawbooru only keep the first.</p>
+
+      <label for="description">Description <span class="hint">optional</span></label>
+      <div class="editor" id="desc-editor">
+        <div class="editor-bar">
+          <div class="editor-tabs" role="tablist">
+            <button type="button" class="editor-tab" role="tab" id="desc-write" aria-selected="true">Write</button>
+            <button type="button" class="editor-tab" role="tab" id="desc-preview" aria-selected="false">Preview</button>
+          </div>
+          <div class="editor-buttons" id="desc-buttons">
+            <button type="button" class="fmt" title="Bold" aria-label="Bold" data-dtext="[b]%selection%[/b]"><b>B</b></button>
+            <button type="button" class="fmt" title="Italic" aria-label="Italic" data-dtext="[i]%selection%[/i]"><i>I</i></button>
+            <button type="button" class="fmt" title="Underline" aria-label="Underline" data-dtext="[u]%selection%[/u]"><u>U</u></button>
+            <button type="button" class="fmt" title="Strikethrough" aria-label="Strikethrough" data-dtext="[s]%selection%[/s]"><s>S</s></button>
+            <span class="fmt-sep" aria-hidden="true"></span>
+            <button type="button" class="fmt" title="Heading" aria-label="Heading" data-dtext="h2. %selection%">H</button>
+            <button type="button" class="fmt" title="Spoiler" aria-label="Spoiler" data-dtext="[spoiler]%selection%[/spoiler]">▮</button>
+            <button type="button" class="fmt" title="Code" aria-label="Code" data-dtext="[code]%selection%[/code]">&lt;/&gt;</button>
+            <button type="button" class="fmt" title="Quote" aria-label="Quote" data-dtext="[quote]%selection%[/quote]">❝</button>
+          </div>
+        </div>
+        <textarea id="description" name="description" rows="4" data-autofit data-max-bytes="{{ max_description_bytes }}"></textarea>
+        <div class="editor-preview" id="desc-rendered" hidden></div>
+      </div>
+      <div class="tag-status" id="description_status" aria-live="polite"></div>
+      <p class="help">Information about the image that doesn't belong in the tags or sources.
+        The buttons add DText formatting used by blep.art, floofgens and AIBooru. BeastForge &amp; Tantabus
+        receive it converted to Markdown, Pawbooru to BBCode; AIBooru receives it as the post's artist commentary.</p>
+    </fieldset>
+
+    {% for family in families %}
+    <fieldset class="family" data-family="{{ family.id }}" data-short="{{ family.short }}">
+      <legend>{{ family.short }} <span class="legend-note">{{ family.note }}</span></legend>
+
+      <div class="site-grid">
+        {% for dest in family.destinations %}
+        <div class="site-card" data-section="dest:{{ dest.id }}">
+          <div class="site-head">
+            <input type="checkbox" id="dest-{{ dest.id }}" name="dest" value="{{ dest.id }}"
+                   data-family="{{ dest.family }}" data-name="{{ dest.name }}"
+                   data-tag-warnings='{{ dest.tag_warnings|tojson }}'
+                   data-required-kinds='{{ dest.required_kinds|tojson }}'
+                   data-file-types='{{ dest.file_types|tojson }}'
+                   data-file-limits='{{ dest.file_limits|tojson }}'>
+            {% if dest.icon %}<img class="site-icon" src="{{ url_for('static', filename='icons/' ~ dest.icon) }}" alt="" width="24" height="24">{% endif %}
+            <label for="dest-{{ dest.id }}" class="site-name">{{ dest.name }}</label>
+            <a class="site-link" href="{{ dest.base_url }}" target="_blank" rel="noopener noreferrer"
+               title="Open {{ dest.name }} in a new tab" aria-label="Open {{ dest.name }} in a new tab">↗</a>
+          </div>
+          {% if dest.description %}<div class="site-desc">{{ dest.description }}</div>{% endif %}
+
+          <div class="dest-fields" data-dest="{{ dest.id }}" hidden>
+            <div class="saved-login" data-saved-login="{{ dest.id }}"{% if dest.saved_username is none %} hidden{% endif %}>
+              <span>Saved login<span data-saved-name>{% if dest.saved_username %}: {{ dest.saved_username }}{% endif %}</span> ✓</span>
+              <button type="button" class="secondary small change-login" data-dest="{{ dest.id }}">Change</button>
+              <button type="button" class="secondary small forget-login" data-dest="{{ dest.id }}">Forget</button>
+            </div>
+
+            <div class="login-fields" data-login-fields="{{ dest.id }}"{% if dest.saved_username is not none %} hidden{% endif %}>
+            <label>Username
+              <input type="text" name="{{ dest.id }}_username" autocomplete="off" spellcheck="false">
+            </label>
+            <p class="help">{% if dest.needs_username %}Your {{ dest.name }} account name.{% else %}Optional · only used to identify this app to the site.{% endif %}</p>
+
+            <label for="{{ dest.id }}_api_key">{{ dest.secret_label }}</label>
+            <div class="key-row">
+              <input type="password" id="{{ dest.id }}_api_key" name="{{ dest.id }}_api_key" class="api-key" autocomplete="off" spellcheck="false">
+              <button type="button" class="secondary small reveal" data-for="{{ dest.id }}_api_key"
+                      aria-pressed="false" aria-label="Show the {{ dest.name }} {{ dest.secret_name }}">Show</button>
+            </div>
+            <p class="help">{{ dest.api_key_help }}
+              {% if dest.api_key_url %}<a href="{{ dest.api_key_url }}" target="_blank" rel="noopener noreferrer">Open page ↗</a>{% endif %}
+              {% if store_available %}Forgotten after each post unless you press Save login.{% else %}Never saved; forgotten after each post.{% endif %}</p>
+            </div>
+
+            {% if dest.supports_parent %}
+            <label>Parent Post ID <span class="hint">optional</span>
+              <input type="number" name="{{ dest.id }}_parent_id" min="1" step="1" inputmode="numeric">
+            </label>
+            <p class="help">The number of an existing {{ dest.name }} post this image is a variant or edit of. Post numbers differ between sites.</p>
+            {% endif %}
+
+            {% if dest.supports_anonymous %}
+            <label class="inline-check"><input type="checkbox" name="{{ dest.id }}_anonymous" value="1"> Post anonymously</label>
+            <p class="help">Hides your name on the post; staff can still see who uploaded it.</p>
+            {% endif %}
+
+            <div class="check-row">
+              <button type="button" class="secondary check-login" data-dest="{{ dest.id }}">Check login</button>
+              {% if store_available %}
+              <button type="button" class="secondary save-login" data-dest="{{ dest.id }}"{% if dest.saved_username is not none %} hidden{% endif %}>Save login</button>
+              <button type="button" class="secondary cancel-change" data-dest="{{ dest.id }}" hidden>Cancel</button>
+              {% endif %}
+              <span class="check-status" data-check-status="{{ dest.id }}" aria-live="polite"></span>
+            </div>
+            <p class="help">Check login tests your login without uploading anything.
+              {% if dest.family == "philomena" %}This site checks the key through the web address (sent over HTTPS).{% endif %}
+              {% if store_available %}<span data-save-help="{{ dest.id }}"{% if dest.saved_username is not none %} hidden{% endif %}>Save login checks it first and, if it works, keeps it in your computer's secure credential storage.</span>{% else %}Saving logins isn't available on this system.{% endif %}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="family-fields" data-family-fields="{{ family.id }}" hidden>
+        {% if family.tag_format == "space" %}
+        {{ space_tag_box(family) }}
+        {% elif family.tag_format == "comma" %}
+        <div class="label-row">
+          <label for="philomena_tags">Tags for {{ family.short }} <span class="hint">comma-separated · at least {{ family.min_tags }}</span></label>
+          {{ autotag_button(family) }}
+        </div>
+        <textarea id="philomena_tags" name="philomena_tags" rows="4" spellcheck="false" data-tag-format="comma"
+                  data-kind-read='{{ family.kind_read|tojson }}' data-kind-write='{{ family.kind_write|tojson }}'
+                  placeholder="safe, anthro, red fox, solo, creator:name" data-autofit></textarea>
+        <div class="tag-status" id="philomena_tag_status" data-min="{{ family.min_tags }}"
+             data-ratings="{{ rating_tags|join('|') }}"></div>
+        {{ autotag_status(family) }}
+        <p class="help tag-help">Separate tags with commas; tags can have spaces (red fox).
+          The rating is a tag too: select it under Rating or type it.{% if suggest_tags %} Suggestions come from the selected sites as you type.{% endif %}</p>
+        <ul class="help site-tag-help">
+          {% for dest in family.destinations if dest.tag_help %}
+          <li><strong>{{ dest.name }}:</strong> {{ dest.tag_help }}</li>
+          {% endfor %}
+        </ul>
+        {#- The rating tags as checkboxes (static/app.js keeps them and the box in step): selecting
+            one adds its tag to the box, and rating tags typed in the box select them. They have no
+            name, so only the box is sent. #}
+        <fieldset class="rating-checks" aria-describedby="philomena_rating_help">
+          <legend class="visually-hidden">Rating</legend>
+          <div class="radio-row">
+          <span class="radio-label" aria-hidden="true">Rating</span>
+          {% for group_id, group_name, tags in rating_groups %}
+          <span class="rating-group"{% if group_name %} role="group" aria-label="{{ group_name }}, one at most" data-one-at-most="{{ group_name|lower }}"{% endif %}>
+            {% if group_name %}<span class="rating-group-name" aria-hidden="true">{{ group_name }}</span>{% endif %}
+            {% for tag in tags %}
+            <label class="{{ rating_css.get(tag, '') }}" title="{{ rating_definitions[tag] }}"><input type="checkbox" data-rating-tag="{{ tag }}" data-rating-group="{{ group_id }}" data-family="{{ family.id }}"> {{ tag|capitalize }}</label>
+            {% endfor %}
+          </span>
+          {% endfor %}
+          </div>
+        </fieldset>
+        <p class="rating-note" id="philomena_rating_note" role="status" aria-live="polite"></p>
+        <p class="help" id="philomena_rating_help">Required. Safe can't go with any other rating; pick at most
+          one sexual and one dark rating. Hover over a rating to see what it means.</p>
+        {{- site_guides(family) }}
+        {% endif %}
+
+        {% if families|length > 1 %}
+        <div class="convert-row" data-convert-from="{{ family.id }}" hidden>
+          <button type="button" class="convert" data-from="{{ family.id }}">Copy these tags to the other tag boxes →</button>
+          <span class="hint" data-default="Converts the format and rating; check site-specific tags afterward.">Converts the format and rating; check site-specific tags afterward.</span>
+        </div>
+        {% endif %}
+      </div>
+    </fieldset>
+    {% endfor %}
+
+    <div id="form-errors" class="errors" role="alert" tabindex="-1" hidden></div>
+    <div class="actions">
+      <button type="submit" id="submit" disabled title="Select at least one site">Post Image</button>
+      <button type="button" id="preview" class="secondary">Check before posting</button>
+      <span id="progress" class="progress" aria-live="polite"></span>
+      <span class="help actions-hint">Checks every field on this computer; nothing is sent.</span>
+      {#- Start over sits at the far end, away from posting; Undo appears beside it until the
+          next change (static/app.js). #}
+      <span class="actions-end">
+        <span id="cleared-said" class="visually-hidden" aria-live="polite"></span>
+        <span id="cleared" class="cleared" hidden>Cleared. <button type="button" id="undo-clear" class="secondary small">Undo</button></span>
+        <button type="button" id="clear" class="secondary" title="Clears the image, text, tags and results. Your usual sites stay selected and saved logins are kept.">Start over</button>
+      </span>
+    </div>
+  </form>
+
+  <!-- The result of "Check before posting" (the button's id is still "preview"): a short
+       summary, with the exact requests folded away under Technical details. -->
+  <section id="previews" hidden>
+    <div id="check-summary" class="check-summary" role="status"></div>
+    <details id="check-details" class="check-details">
+      <summary>Technical details: what each site will receive</summary>
+      <div id="preview-list"></div>
+    </details>
+  </section>
+
+  <!-- Results of the last post. Adding a different image folds them to one line (static/app.js). -->
+  <section id="results" hidden>
+    <div class="results-folded" id="results-folded" hidden>
+      <span class="folded-line"><span class="folded-text"><span class="fixed">Previous post,&nbsp;</span><span class="file-name" id="folded-name"></span><span class="fixed">:&nbsp;</span></span><span class="folded-counts" id="folded-counts"></span></span>
+      <button type="button" id="results-toggle" class="secondary small" aria-expanded="false" aria-controls="results-body">Show</button>
+    </div>
+    <div id="results-body">
+      <h2 class="results-head"><span class="results-title"><span class="fixed">Results for&nbsp;</span><span class="file-name" id="results-name"></span></span>
+        <button type="button" id="copy-results" class="secondary small">Copy results</button></h2>
+      <ul id="result-list"></ul>
+      <p class="note" id="untick-note" hidden>Sites where the image is now posted have been deselected,
+        so pressing Post Image again won't create duplicates.</p>
+    </div>
+  </section>
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

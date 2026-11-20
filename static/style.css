@@ -1,0 +1,442 @@
+:root {
+  color-scheme: light;
+  --on-accent: #fff;  /* text on the accent color */
+  --bg: #f6f6f8;
+  --panel: #ffffff;
+  --text: #1d1d22;
+  --muted: #666670;
+  --border: #d4d4dc;
+  --accent: #3b6fd8;
+  --ok: #1f7a3a;
+  --fail: #b3261e;
+  --warn: #9a6200;
+  --rating-s: #1f7a3a;
+  --rating-sens: #5f7d00;
+  --rating-q: #8f6a00;
+  --rating-e: #b3261e;
+  /* tag suggestions: the kind of tag (artist, character, species, copyright, meta, lore,
+     model); each also needs a .cat-* rule below, app.js's list and base.py's */
+  --cat-artist: #c26a00;
+  --cat-character: #1f8a3a;
+  --cat-species: #c0392b;
+  --cat-copyright: #8e44ad;
+  --cat-meta: #6b7280;
+  --cat-lore: #1b8a8a;
+  --cat-model: #6b7280;  /* the meta grey, drawn as a ring */
+}
+/* Dark: set by static/theme.js from the Light / Dark switch or the browser's preference. */
+:root[data-theme="dark"] {
+  color-scheme: dark;  /* checkboxes, scrollbars and the file picker too */
+  --on-accent: #10131a;  /* text on the accent color */
+  --bg: #18181c;
+  --panel: #222228;
+  --text: #e8e8ee;
+  --muted: #a0a0ab;
+  --border: #3a3a44;
+  --accent: #7aa2f7;
+  --ok: #5cc27a;
+  --fail: #f2756a;
+  --warn: #e0b04f;
+  --rating-s: #5cc27a;
+  --rating-sens: #b5d334;
+  --rating-q: #f0c419;
+  --rating-e: #f2756a;
+  --cat-artist: #f0a64a;
+  --cat-character: #5cc27a;
+  --cat-species: #f2756a;
+  --cat-copyright: #c08ae0;
+  --cat-meta: #a0a6b0;
+  --cat-lore: #4fc4c4;
+  --cat-model: #a0a6b0;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+h1 { margin: 8px 0 4px; font-size: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+h1 .tagline { font-size: 1.05rem; font-weight: normal; }
+.app-icon { width: 32px; height: 32px; flex: none; }
+h2 { font-size: 1.15rem; }
+a { color: var(--accent); }
+.note { color: var(--muted); margin-top: 0; }
+.intro { border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+.intro p { margin: 0 0 4px; }
+.intro .steps { color: var(--muted); }
+.intro .note { font-size: 0.9em; margin-bottom: 0; }
+/* The note, with the Light / Dark switch at the end of its line (below it on a narrow window). */
+.intro-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+/* A sliding switch: the knob carries the current theme's icon, the other icon shows faintly
+   on the track. */
+.theme-toggle {
+  position: relative; flex: none; width: 56px; height: 30px; padding: 0;
+  border-radius: 999px; background: var(--bg); line-height: 1;
+}
+.theme-icon { position: absolute; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.theme-icon.sun { left: 7px; }
+.theme-icon.moon { right: 7px; }
+.theme-toggle svg { display: block; width: 14px; height: 14px; }
+.theme-knob {
+  position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+  display: grid; place-items: center; transition: transform 0.2s ease;
+}
+.theme-toggle[aria-checked="true"] .theme-knob { transform: translateX(26px); }
+.theme-toggle[aria-checked="true"] .knob-sun, .theme-toggle[aria-checked="false"] .knob-moon { display: none; }
+@media (prefers-reduced-motion: reduce) { .theme-knob { transition: none; } }
+
+fieldset {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0 0 12px;
+  padding: 12px 16px 16px;
+}
+legend { font-weight: 600; padding: 0 6px; }
+.legend-note { font-weight: normal; font-size: 0.8em; color: var(--muted); margin-left: 4px; }
+
+label, .field-label { display: block; margin: 12px 0 4px; font-weight: 500; }
+.hint { color: var(--muted); font-weight: normal; font-size: 0.85em; }
+.help { color: var(--muted); font-size: 0.85em; margin: 3px 0 0; }
+ul.help { padding-left: 18px; }
+
+input[type="text"], input[type="password"], input[type="number"], textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+textarea { resize: vertical; }
+/* Long text boxes (tags, description) grow and shrink to fit what's in them, whoever put it
+   there: typing, pasting, Auto-Tag, Undo or a copy. They start at 4 lines (the rows setting
+   no longer applies once the box sizes to its contents) and stop at 70% of the window's
+   height, then scroll. Dragging the corner still sets a height. Browsers without
+   field-sizing keep the fixed 4 lines and scroll, as before. */
+@supports (field-sizing: content) {
+  textarea[data-autofit] { field-sizing: content; min-height: calc(4lh + 14px); max-height: 70vh; }
+}
+
+/* The hidden attribute always wins. Without this, any rule that sets display (flex, grid,
+   inline-flex) would show an element the page has hidden. */
+[hidden] { display: none !important; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---- drop zone */
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 120px; margin: 0;
+  border: 2px dashed var(--border); border-radius: 8px;
+  background: var(--bg); color: var(--muted);
+  text-align: center; padding: 16px; cursor: pointer; font-weight: normal;
+}
+.dropzone:hover, .dropzone:focus-within { border-color: var(--accent); }
+.dropzone.dragover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.dz-preview { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.dz-preview img { max-width: 100%; max-height: 240px; border-radius: 4px; }
+.dz-name { color: var(--text); overflow-wrap: anywhere; }
+
+/* ---- site cards */
+.site-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 680px) { .site-grid { grid-template-columns: 1fr; } }
+.site-card {
+  border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+  background: var(--bg);
+}
+.site-card:has(input[name="dest"]:checked) { border-color: var(--accent); }
+.site-head { display: flex; align-items: center; gap: 8px; }
+.site-head input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+.site-icon { width: 24px; height: 24px; object-fit: contain; }
+.site-name { margin: 0; font-weight: 600; font-size: 1.05em; cursor: pointer; }
+.site-link { text-decoration: none; font-weight: 600; }
+.site-desc { color: var(--muted); font-size: 0.9em; margin: 2px 0 0 26px; }
+.dest-fields { margin-top: 4px; }
+
+.family-fields { border-top: 1px solid var(--border); margin-top: 12px; }
+
+/* ---- rating */
+.radio-row { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.radio-row label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; cursor: pointer; }
+.radio-row input { width: 18px; height: 18px; }
+.radio-label { font-weight: 500; margin-right: 4px; }
+/* BeastForge & Tantabus: rating checkboxes framed in the sites' groups. */
+fieldset.rating-checks { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+.rating-checks .radio-row { gap: 6px 10px; }
+.rating-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px;
+  padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; }
+/* Only the groups that take one rating at most get a frame; safe and grotesque stand alone. */
+.rating-group:not([role]) { border-color: transparent; padding-inline: 0; }
+.rating-group-name { font-size: 0.8em; color: var(--muted); }
+.rating-note { margin: 4px 0 0; font-size: 0.85em; }
+.rating-note:empty { display: none; }
+.rating-s { color: var(--rating-s); }
+.rating-s input { accent-color: var(--rating-s); }
+.rating-g { color: var(--rating-s); }
+.rating-g input { accent-color: var(--rating-s); }
+.rating-sens { color: var(--rating-sens); }
+.rating-sens input { accent-color: var(--rating-sens); }
+.rating-q { color: var(--rating-q); }
+.rating-q input { accent-color: var(--rating-q); }
+.rating-e { color: var(--rating-e); }
+.rating-e input { accent-color: var(--rating-e); }
+
+.tag-status { font-size: 0.85em; color: var(--muted); margin-top: 2px; min-height: 1.2em; }
+.tag-status.warn { color: var(--warn); }
+
+.convert-row { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+
+/* ---- buttons */
+button {
+  font: inherit; font-weight: 600; cursor: pointer;
+  padding: 6px 14px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+}
+button:hover { border-color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.progress { color: var(--muted); font-size: 0.9em; }
+.progress:empty { display: none; }
+/* The Preview hint sits beside the buttons, and gives way to the progress line while posting. */
+.actions .actions-hint { margin: 0; }
+.progress:not(:empty) + .actions-hint { display: none; }
+/* Start over at the far end (on its own line, at the right, when the row wraps). */
+.actions-end { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cleared { color: var(--muted); font-size: 0.9em; }
+button#submit { padding: 10px 22px; border: none; background: var(--accent); color: var(--on-accent); }
+button.secondary { padding: 10px 16px; }
+/* Unavailable: not-allowed. Working (aria-busy, set by setBusy in static/app.js): progress. */
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+button[aria-busy="true"] { cursor: progress; }
+/* Auto-Tag: an outlined accent button with a sparkle, so it's easy to find without competing
+   with Post Image. When it can't run it looks unavailable but still explains why on a click. */
+button.autotag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+  border-color: var(--accent); color: var(--accent);
+}
+button.autotag .autotag-icon { width: 16px; height: 16px; flex: none; }
+button.autotag[aria-disabled="true"] { opacity: 0.6; }
+button.small, .check-row button.secondary { padding: 4px 10px; font-size: 0.85em; }
+h2 button.small { margin-left: 10px; vertical-align: middle; }
+
+/* ---- results: the image's name, and the line they fold to when a different image is added */
+.results-head { display: flex; align-items: center; gap: 10px; }
+.results-head button.small { margin-left: 0; flex: none; }
+.results-title, .folded-text { display: inline-flex; min-width: 0; max-width: 100%; white-space: nowrap; }
+.results-title .fixed, .folded-text .fixed { flex: none; }
+/* A long name is shortened in the middle: the start gives way to "…", the last characters
+   (often what tells files apart, and the extension) stay. The full name is on hover. */
+.file-name { display: inline-flex; min-width: 0; }
+.file-name .fn-start { min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+.file-name .fn-end { flex: none; }
+.results-folded { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px;
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.results-folded .folded-line { display: flex; flex-wrap: wrap; min-width: 0; column-gap: 0; }
+.results-folded .folded-counts { white-space: nowrap; }
+.results-folded + #results-body:not([hidden]) { margin-top: 12px; }
+
+/* ---- per-site extras */
+label.inline-check { display: flex; align-items: center; gap: 6px; font-weight: normal; }
+label.inline-check input { width: auto; margin: 0; }
+.check-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.saved-login { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.saved-login > span { font-weight: 600; color: var(--ok); margin-right: 4px; }
+.check-status { font-size: 0.85em; overflow-wrap: anywhere; }
+.check-status.ok { color: var(--ok); }
+.check-status.fail { color: var(--fail); }
+
+/* ---- check before posting: the summary, then the requests under Technical details */
+.check-summary {
+  border: 1px solid var(--ok); border-left-width: 5px; border-radius: 6px;
+  padding: 8px 12px; margin-bottom: 8px; background: var(--panel);
+}
+.check-summary.warn { border-color: var(--warn); }
+.check-summary.problem { border-color: var(--fail); }
+.check-summary .check-title { font-weight: 600; }
+.check-summary.ok .check-title { color: var(--ok); }
+.check-summary.warn .check-title { color: var(--warn); }
+.check-summary.problem .check-title { color: var(--fail); }
+.check-summary ul { margin: 6px 0; padding-left: 18px; }
+.check-summary .check-note { color: var(--muted); font-size: 0.85em; margin-top: 4px; }
+.check-details > summary { cursor: pointer; font-weight: 500; margin: 4px 0 8px; }
+
+/* ---- preview */
+.preview-card {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 12px; margin-bottom: 8px; overflow-wrap: anywhere;
+}
+.preview-card h3 { margin: 2px 0 6px; font-size: 1em; }
+.preview-card .hint { display: block; margin-top: 6px; }
+.preview-url { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; margin-top: 4px; }
+.preview-card table { border-collapse: collapse; width: 100%; margin-top: 4px; font-size: 0.85em; }
+.preview-card th, .preview-card td {
+  text-align: left; vertical-align: top; padding: 3px 6px; border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+}
+.preview-card th { font-family: ui-monospace, Consolas, monospace; font-weight: normal; width: 38%; color: var(--muted); }
+
+/* ---- messages */
+.errors {
+  border: 1px solid var(--fail); color: var(--fail);
+  border-radius: 6px; padding: 4px 12px; margin-bottom: 12px;
+}
+.errors ul { margin: 6px 0; padding-left: 18px; }
+.warnings { color: var(--warn); font-size: 0.9em; margin-top: 6px; }
+
+#result-list { list-style: none; padding: 0; }
+#result-list li {
+  background: var(--panel); border: 1px solid var(--border); border-left-width: 5px;
+  border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; overflow-wrap: anywhere;
+}
+#result-list li.ok { border-left-color: var(--ok); }
+#result-list li.fail { border-left-color: var(--fail); }
+.warning { color: var(--warn); font-size: 0.9em; }
+
+/* ---- highlighted tags ([tag_boxes] highlight): a layer behind the tag box draws a box
+   around each tag (static/app.js copies the box's font, padding and size onto it). Only
+   backgrounds, outlines and underlines: anything that changes the text's width would move
+   the boxes off the text. --hl is the colour: the accent, a kind's or a rating's. */
+.tag-field { position: relative; }
+.tag-field textarea { position: relative; background: transparent; }
+.tag-layer {
+  position: absolute; top: 0; left: 0; box-sizing: border-box; overflow: hidden; pointer-events: none;
+  white-space: pre-wrap; overflow-wrap: break-word; color: transparent;
+  border-style: solid; border-color: transparent; background: var(--bg);
+}
+.tag-layer mark {
+  --hl: var(--accent); color: transparent; border-radius: 3px;
+  background: color-mix(in srgb, var(--hl) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hl) 40%, transparent);
+}
+.tag-layer mark.k-artist { --hl: var(--cat-artist); }
+.tag-layer mark.k-character { --hl: var(--cat-character); }
+.tag-layer mark.k-species { --hl: var(--cat-species); }
+.tag-layer mark.k-copyright { --hl: var(--cat-copyright); }
+/* Ratings: an outline only, so Safe's green and Explicit's red aren't read as kinds. */
+.tag-layer mark.is-rating { --hl: var(--muted); background: none;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--hl) 75%, transparent); }
+.tag-layer mark.is-rating.r-s { --hl: var(--rating-s); }
+.tag-layer mark.is-rating.r-sens { --hl: var(--rating-sens); }
+.tag-layer mark.is-rating.r-q { --hl: var(--rating-q); }
+.tag-layer mark.is-rating.r-e { --hl: var(--rating-e); }
+.tag-layer mark.problem {
+  background: color-mix(in srgb, var(--warn) 18%, transparent); box-shadow: 0 0 0 1.5px var(--warn);
+  text-decoration: underline wavy var(--warn); text-decoration-skip-ink: none;
+}
+@media (forced-colors: active) { .tag-layer { display: none; } }
+
+/* ---- tag suggestions: a row of chips under the tag box, in the page flow */
+.tag-suggest { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 2px; padding: 0; list-style: none; }
+.tag-suggest li {
+  display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%;
+  padding: 1px 9px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--panel); font-size: 0.9em; cursor: pointer;
+}
+.tag-suggest li:hover, .tag-suggest li[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tag-suggest .suggest-name { overflow-wrap: anywhere; }
+.tag-suggest .suggest-note { font-size: 0.85em; opacity: 0.8; }
+.tag-suggest .suggest-count { font-variant-numeric: tabular-nums; opacity: 0.75; }
+/* The kind of tag: a dot before the name (also in the hover text and read out). */
+.tag-suggest li.has-kind::before {
+  content: ""; flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--cat); box-shadow: 0 0 0 1px var(--panel);
+}
+.tag-suggest li.cat-artist { --cat: var(--cat-artist); }
+.tag-suggest li.cat-character { --cat: var(--cat-character); }
+.tag-suggest li.cat-species { --cat: var(--cat-species); }
+.tag-suggest li.cat-copyright { --cat: var(--cat-copyright); }
+.tag-suggest li.cat-meta { --cat: var(--cat-meta); }
+.tag-suggest li.cat-lore { --cat: var(--cat-lore); }
+.tag-suggest li.cat-model { --cat: var(--cat-model); }
+/* Model (AIBooru): grey like the site's own, told apart from meta by shape, a ring. */
+.tag-suggest li.cat-model::before { background: transparent; box-shadow: inset 0 0 0 2px var(--cat), 0 0 0 1px var(--panel); }
+
+/* ---- update notice: a slim line above the title */
+.update-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  border: 1px solid var(--accent); border-left-width: 5px; border-radius: 6px;
+  background: var(--panel); padding: 6px 12px; margin-bottom: 12px;
+}
+.update-banner #update-text { font-weight: 600; }
+.update-banner #update-dismiss { margin-left: auto; }
+
+/* ---- key show/hide, error highlights */
+.key-row { display: flex; gap: 6px; align-items: center; }
+.key-row input { flex: 1; min-width: 0; }
+.key-row button.reveal { flex: none; min-width: 4.2em; }
+fieldset.has-error, .site-card.has-error { border-color: var(--fail); box-shadow: 0 0 0 1px var(--fail); }
+.errors:focus { outline: 2px solid var(--fail); outline-offset: 2px; }
+
+/* ---- description editor (Write / Preview + DText buttons) */
+.editor { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); }
+.editor:focus-within { border-color: var(--accent); }
+.editor-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 4px 6px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.editor-tabs, .editor-buttons { display: flex; align-items: center; gap: 2px; }
+.editor-tab, .fmt {
+  padding: 3px 10px; border: 1px solid transparent; border-radius: 4px;
+  background: transparent; font-weight: 500;
+}
+.editor-tab[aria-selected="true"] { background: var(--bg); border-color: var(--border); }
+.fmt { min-width: 2em; padding: 3px 6px; font-weight: normal; }
+.fmt:disabled { opacity: 0.4; cursor: default; }
+.fmt-sep { width: 1px; height: 1.2em; background: var(--border); margin: 0 4px; }
+.editor textarea { border: none; border-radius: 0; resize: vertical; }
+.editor textarea:focus { outline: none; }
+.editor-preview {
+  min-height: 6.5em; padding: 6px 8px; overflow-wrap: anywhere; line-height: 1.45;
+}
+.editor-preview h1, .editor-preview h2, .editor-preview h3,
+.editor-preview h4, .editor-preview h5, .editor-preview h6 { margin: 4px 0; }
+.editor-preview blockquote {
+  margin: 4px 0; padding: 2px 10px; border-left: 3px solid var(--border); color: var(--muted);
+}
+.editor-preview code, .editor-preview pre {
+  font-family: ui-monospace, Consolas, monospace; font-size: 0.9em;
+  background: var(--panel); border-radius: 3px; padding: 0 3px;
+}
+.editor-preview pre { padding: 6px 8px; margin: 4px 0; white-space: pre-wrap; }
+.editor-preview pre code { padding: 0; background: none; }
+.spoiler { background: var(--text); color: var(--text); border-radius: 2px; }
+.spoiler:hover { color: var(--bg); }
+
+/* Sources: one box, "Add another source", × on added boxes */
+.label-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.label-row label { margin-bottom: 4px; }
+.label-row button { margin-bottom: 4px; }
+.source-list { display: flex; flex-direction: column; gap: 4px; }
+.source-row { display: flex; gap: 6px; align-items: center; }
+.source-row input { flex: 1; min-width: 0; }
+input.source.invalid { border-color: var(--warn); }
+
+/* Iteration 8: sections in the description Preview; long values in Technical details (Check before posting) */
+.editor-preview details.dtext-section {
+  margin: 4px 0; padding: 2px 10px; border-left: 3px solid var(--border); background: var(--panel);
+  border-radius: 3px;
+}
+.editor-preview details.dtext-section summary { cursor: pointer; font-weight: 600; }
+.preview-card td details summary { cursor: pointer; color: var(--accent, inherit); }
+
+/* Auto-Tag: the approval, download progress, result and Undo under a tag box */
+.autotag-status {
+  margin-top: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); font-size: 0.9em;
+}
+.autotag-status p { margin: 0 0 6px; }
+.autotag-status p:last-child { margin-bottom: 0; }
+.autotag-status .autotag-title { font-weight: 600; }
+.autotag-status .autotag-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.autotag-status.error { border-color: var(--fail); }
+.autotag-status.error .autotag-title { color: var(--fail); }
+.autotag-status progress { width: 100%; height: 8px; display: block; margin: 4px 0 6px; accent-color: var(--accent); }

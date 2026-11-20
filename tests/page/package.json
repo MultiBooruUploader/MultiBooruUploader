@@ -1,0 +1,8 @@
+{
+  "name": "multibooruuploader-page-checks",
+  "private": true,
+  "description": "Optional jsdom checks for static/app.js. Not needed to run the app.",
+  "dependencies": {
+    "jsdom": "24.1.3"
+  }
+}

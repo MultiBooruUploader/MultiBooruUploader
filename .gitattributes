@@ -1,0 +1,10 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+*.bat text eol=crlf
+*.sh text eol=lf
+# Written by a release tool with Unix line endings; read by both start scripts.
+python-download.txt text eol=lf
+
+# Kept in the repository but left out of GitHub's "Source code" downloads.
+tests/ export-ignore
+.github/ export-ignore

@@ -1,0 +1,11 @@
+# The Python the start scripts download, only when no suitable Python (3.11-3.14, 64-bit) is
+# installed: python-build-standalone 3.14.10 (release 20261110), the "install only, stripped"
+# archives. The scripts check each archive's SHA-256 before unpacking it.
+# Written by a private release tool; don't edit by hand.
+# Columns: system machine size-in-bytes sha256 address
+windows x86_64 23680756 32b6cf90a03e2bc15fda8d2ab7ff78c4870f138887d612932650ce764efaab8f https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.14.10%2B20261110-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+windows arm64 22685773 0fc229d477a86e9797d4732b03a5bbc02c503cb81515c986b723038a12c520df https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.14.10%2B20261110-aarch64-pc-windows-msvc-install_only_stripped.tar.gz
+macos arm64 26970375 f15ec3d15460dd66c2eb88639b152cd9040e7d1ece11e38bf89e8f53f0171e02 https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.14.10%2B20261110-aarch64-apple-darwin-install_only_stripped.tar.gz
+macos x86_64 27139058 85f8e54798e8e6aa58d2253f013d815c5616343cc0d15cbea882fca78bdfeae2 https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.14.10%2B20261110-x86_64-apple-darwin-install_only_stripped.tar.gz
+linux x86_64 36875876 c2ff2e97422f5d3896a16e0317fd212ba977bbf2688d93a6f7a03d817506bd30 https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.14.10%2B20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
+linux arm64 30856932 38fd50f07170adc29d481913d1c30b17ecb538fbe290315fe1f83d84fdd5b694 https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.14.10%2B20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz

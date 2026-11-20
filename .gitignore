@@ -1,0 +1,46 @@
+# What this project creates on its own: start.bat/start.sh make .venv; Python makes caches.
+# The app itself writes no files: logins go to the OS credential store, logs to the console.
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Secrets (the app never uses these; they're ignored in case one is created by mistake)
+.env
+.env.*
+*.key
+*.pem
+
+# Images or videos left in the project's top folder (for example while testing uploads).
+# Only the top folder: the site icons in static/icons/ are part of the app.
+/*.png
+/*.jpg
+/*.jpeg
+/*.gif
+/*.webp
+/*.avif
+/*.svg
+/*.mp4
+/*.webm
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# Build output (the Windows program planned for version 1.1). A PyInstaller .spec file,
+# if one is used, is meant to be committed.
+build/
+dist/
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
