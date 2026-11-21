@@ -576,6 +576,14 @@ themselves.
   uploads on the site before posting again, so you don't post twice.
 - **"The site is limiting requests right now":** you've posted or checked a lot in a short
   time. Wait a few minutes, then try again.
+- **A "Verify you are human" check (Cloudflare):** the site has turned
+  on a check that only a web browser can pass. Nothing was uploaded, and your login isn't at
+  fault. You can post on the site in your browser as usual: the result links to its upload
+  page. Tag suggestions from that site pause for 10 minutes at a time meanwhile.
+
+  Sites often turn this on for a while when they're dealing with bots. If it lasts more than a
+  few days, you could mention to the site's staff, politely, that apps like this one can't
+  reach it.
 - **"This image is already on this site":** someone (maybe you) has already posted it; the link
   opens that post.
 - **"The upload is too large":** the limit is set by `MBU_MAX_UPLOAD_MB` (see

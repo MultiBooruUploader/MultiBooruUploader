@@ -31,10 +31,11 @@ from urllib.parse import quote
 
 import requests
 
-from .base import (ALREADY_ON_SITE, HIDDEN, RATE_LIMITED, TIMEOUT, Destination, UploadFile,
-                   build_user_agent, describe_file, flatten_errors, login_failed, make_preview,
-                   make_result, network_error_result, parse_json, preview_request, redact,
-                   prefix_category, suggestion, suggestions)
+from .base import (ALREADY_ON_SITE, BROWSER_CHECK_LOGIN, BROWSER_CHECK_UPLOAD, HIDDEN,
+                   RATE_LIMITED, TIMEOUT, Destination, UploadFile, browser_check, build_user_agent,
+                   describe_file, flatten_errors, login_failed, make_preview, make_result,
+                   network_error_result, parse_json, prefix_category, preview_request, redact,
+                   suggestion, suggestions)
 from .markup import dtext_to_markdown
 
 ENGINE = "Philomena"
@@ -204,6 +205,8 @@ def check_login(dest: Destination, extras: dict) -> dict:
         return network_error_result(dest, exc, api_key, may_have_posted=False)
     if response.status_code == 200:
         return make_result(dest, "success", "API key OK.", on_site=False)
+    if browser_check(response):
+        return make_result(dest, "failure", BROWSER_CHECK_LOGIN, on_site=False)
     if response.status_code in (401, 403):
         return make_result(dest, "failure", login_failed(dest))
     return make_result(dest, "failure", f"Unexpected response (HTTP {response.status_code}).")
@@ -244,6 +247,10 @@ def _find_id(body) -> int | None:
     return None
 
 
+# The site's own upload form, linked when the app can't post (Cloudflare's check).
+UPLOAD_PAGE = "/images/new"
+
+
 def interpret_response(dest: Destination, response, api_key: str = "", warnings=()) -> dict:
     warnings = list(warnings)
     status = response.status_code
@@ -258,6 +265,9 @@ def interpret_response(dest: Destination, response, api_key: str = "", warnings=
                            "Uploaded, but the post ID could not be read from the response; "
                            "find it in your uploads on the site.", None, warnings)
 
+    if browser_check(response):
+        return make_result(dest, "failure", BROWSER_CHECK_UPLOAD, dest.base_url + UPLOAD_PAGE,
+                           warnings)
     if 300 <= status < 400:
         return make_result(dest, "failure",
                            f"The site answered with a redirect (HTTP {status}), so the upload "

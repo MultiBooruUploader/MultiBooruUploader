@@ -7,14 +7,14 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 import requests
 
 APP_NAME = "MultiBooruUploader"
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.9.1"
 # Where the sites' staff can read about the app; part of the User-Agent.
 PROJECT_URL = "https://github.com/MultiBooruUploader/MultiBooruUploader"
 
@@ -150,6 +150,41 @@ def login_failed(dest: Destination) -> str:
     return f"Login failed. Check the {what}."
 
 
+# Cloudflare's "Just a moment..." check, which only a browser can pass. Cloudflare answers
+# for the site, so the request never reached it: the login isn't at fault, and nothing was
+# uploaded. The app doesn't try to get past it; that's the site's choice.
+# The check's own words are "Verify you are human", which is what people know it by. A failed
+# post links to the site's upload page (each family's UPLOAD_PAGE), to post there instead.
+_CHECK = ('The site is showing a "Verify you are human" check (Cloudflare) right now, which '
+          "the app can't pass")
+_NOT_LOGIN = " This isn't a problem with your login."
+BROWSER_CHECK = _CHECK + "." + _NOT_LOGIN
+BROWSER_CHECK_LOGIN = BROWSER_CHECK + " You can still use the site in your browser as usual."
+BROWSER_CHECK_UPLOAD = (_CHECK + ", so nothing was uploaded." + _NOT_LOGIN + " You can post on "
+                        "the site in your browser as usual (its upload page is linked below), "
+                        "or try again later.")
+_CHALLENGE_PAGE = "/cdn-cgi/challenge-platform/"
+
+
+def browser_check(response, read_body: bool = True) -> bool:
+    """True if Cloudflare answered with its browser check instead of the site.
+
+    Cloudflare marks every check with "cf-mitigated: challenge". Without that header, a
+    403 or 503 carrying the check's script counts too (read_body=False skips that, for
+    answers that are still streaming). A normal page may carry the script as well, so only
+    those two codes count.
+    """
+    headers = getattr(response, "headers", None)
+    if isinstance(headers, Mapping):
+        value = headers.get("cf-mitigated")
+        if isinstance(value, str) and value.strip().lower() == "challenge":
+            return True
+    if not read_body or getattr(response, "status_code", None) not in (403, 503):
+        return False
+    text = getattr(response, "text", None)
+    return isinstance(text, str) and _CHALLENGE_PAGE in text
+
+
 # The User-Agent for requests that aren't for one site (Auto-Tag downloads, the update
 # check). Requests to a site use build_user_agent(), which adds the site.
 APP_USER_AGENT = f"{APP_NAME}/{APP_VERSION} (+{PROJECT_URL})"
@@ -158,7 +193,7 @@ APP_USER_AGENT = f"{APP_NAME}/{APP_VERSION} (+{PROJECT_URL})"
 def build_user_agent(dest: Destination, username: str | None) -> str:
     """Descriptive User-Agent, which the sites ask API clients to send.
 
-    Example: "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/MultiBooruUploader;
+    Example: "MultiBooruUploader/0.9.1 (+https://github.com/MultiBooruUploader/MultiBooruUploader;
     by alice on blep.art)", on one line.
     """
     base = APP_USER_AGENT[:-1] + ";"

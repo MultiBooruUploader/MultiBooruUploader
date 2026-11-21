@@ -36,11 +36,11 @@ from urllib.parse import quote
 
 import requests
 
-from .base import (ALREADY_ON_SITE, HIDDEN, RATE_LIMITED, SQE_RATINGS, TIMEOUT, Destination,
-                   UploadFile, build_user_agent, describe_file, login_failed, make_preview,
-                   make_result, network_error_result, normalize_space_tags, parse_json,
-                   preview_request, prefix_category, redact, space_tag_count, suggestion,
-                   suggestions)
+from .base import (ALREADY_ON_SITE, BROWSER_CHECK_LOGIN, BROWSER_CHECK_UPLOAD, HIDDEN,
+                   RATE_LIMITED, SQE_RATINGS, TIMEOUT, Destination, UploadFile, browser_check,
+                   build_user_agent, describe_file, login_failed, make_preview, make_result,
+                   network_error_result, normalize_space_tags, parse_json, prefix_category,
+                   preview_request, redact, space_tag_count, suggestion, suggestions)
 from .markup import dtext_to_bbcode
 
 ENGINE = "Shimmie"
@@ -133,6 +133,10 @@ def _headers(dest: Destination, username: str) -> dict:
     return {"User-Agent": build_user_agent(dest, username), "Accept": "application/json"}
 
 
+# The site's own upload form, linked when the app can't post (Cloudflare's check).
+UPLOAD_PAGE = "/upload"
+
+
 def _login(dest: Destination, username: str, password: str, headers: dict,
            for_upload: bool = False) -> tuple[str, str]:
     """(account name, session) from GraphQL login; raises _Failure otherwise.
@@ -164,6 +168,11 @@ def _login(dest: Destination, username: str, password: str, headers: dict,
     if response.status_code == 429:
         raise _Failure(make_result(dest, "failure", "Login: " + RATE_LIMITED[:1].lower()
                                    + RATE_LIMITED[1:]))
+    if browser_check(response):
+        if for_upload:
+            raise _Failure(make_result(dest, "failure", BROWSER_CHECK_UPLOAD,
+                                       dest.base_url + UPLOAD_PAGE))
+        raise _Failure(make_result(dest, "failure", BROWSER_CHECK_LOGIN, on_site=False))
     body = parse_json(response)
     login = None
     if isinstance(body, dict) and isinstance(body.get("data"), dict):
@@ -280,6 +289,9 @@ def upload(dest: Destination, file: UploadFile, metadata: dict, extras: dict) ->
         return network_error_result(dest, exc, *secrets, warnings=warnings)
     if response.status_code == 429:
         return make_result(dest, "failure", RATE_LIMITED, warnings=warnings)
+    if browser_check(response):
+        return make_result(dest, "failure", BROWSER_CHECK_UPLOAD, dest.base_url + UPLOAD_PAGE,
+                           warnings)
     body = parse_json(response)
     error = _upload_error(body)
     if error:

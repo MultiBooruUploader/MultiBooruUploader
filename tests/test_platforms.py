@@ -6,9 +6,11 @@ from unittest import mock
 import requests
 
 from platforms import DESTINATIONS, UploadFile, danbooru, e621ng, philomena
-from platforms.base import RATE_LIMITED, build_user_agent, login_failed, redact, safe_https_url
+from platforms.base import (BROWSER_CHECK, BROWSER_CHECK_LOGIN, BROWSER_CHECK_UPLOAD, RATE_LIMITED,
+                            browser_check, build_user_agent, login_failed, redact,
+                            safe_https_url)
 
-UA = "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/MultiBooruUploader;"
+UA = "MultiBooruUploader/0.9.1 (+https://github.com/MultiBooruUploader/MultiBooruUploader;"
 
 BLEP = next(d for d in DESTINATIONS if d.id == "blep")
 BEAST = next(d for d in DESTINATIONS if d.id == "beastforge")
@@ -88,10 +90,10 @@ class BaseHelperTests(unittest.TestCase):
 
     def test_user_agent(self):
         self.assertEqual(build_user_agent(BLEP, "alice"),
-                         "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/"
+                         "MultiBooruUploader/0.9.1 (+https://github.com/MultiBooruUploader/"
                          "MultiBooruUploader; by alice on blep.art)")
         self.assertEqual(build_user_agent(BEAST, ""),
-                         "MultiBooruUploader/0.9.0 (+https://github.com/MultiBooruUploader/"
+                         "MultiBooruUploader/0.9.1 (+https://github.com/MultiBooruUploader/"
                          "MultiBooruUploader; for BeastForge)")
         self.assertEqual(build_user_agent(BLEP, "  alice "), build_user_agent(BLEP, "alice"))
 
@@ -500,3 +502,84 @@ class PreviewNoteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def challenged(status=403, header=True):
+    """Cloudflare's browser check, as Pawbooru sent it on 2026-11-21."""
+    r = mock.Mock()
+    r.status_code = status
+    r.headers = requests.structures.CaseInsensitiveDict(
+        {"Server": "cloudflare", **({"CF-Mitigated": "challenge"} if header else {})})
+    r.text = ('<!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title>'
+              '<script src="/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1"></script>')
+    return r
+
+
+class BrowserCheckTests(unittest.TestCase):
+    """A Cloudflare check isn't a login failure, on any site, and nothing was uploaded."""
+
+    def test_recognised(self):
+        self.assertTrue(browser_check(challenged()))
+        self.assertTrue(browser_check(challenged(503)))
+        self.assertTrue(browser_check(challenged(header=False)))  # the page alone, on a 403
+        self.assertFalse(browser_check(challenged(header=False), read_body=False))
+        page = challenged(200, header=False)  # a normal page may carry the script
+        self.assertFalse(browser_check(page))
+        self.assertFalse(browser_check(response(403, "<html>Forbidden</html>")))
+        self.assertFalse(browser_check(response(200, "{}")))
+
+    def test_e621ng(self):
+        with mock.patch("platforms.e621ng.requests.get", return_value=challenged()):
+            r = e621ng.check_login(BLEP, {"username": "alice", "api_key": KEY})
+        self.assertEqual((r["status"], r["message"], r["on_site"]),
+                         ("failure", BROWSER_CHECK_LOGIN, False))
+        r = e621ng.interpret_response(BLEP, challenged())
+        self.assertEqual((r["message"], r["on_site"], r["url"]),
+                         (BROWSER_CHECK_UPLOAD, False, "https://blep.art/uploads/new"))
+
+    def test_philomena(self):
+        with mock.patch("platforms.philomena.requests.get", return_value=challenged()):
+            r = philomena.check_login(BEAST, {"api_key": KEY})
+        self.assertEqual((r["status"], r["message"]), ("failure", BROWSER_CHECK_LOGIN))
+        r = philomena.interpret_response(BEAST, challenged(), KEY, ["a warning"])
+        self.assertEqual((r["message"], r["warnings"], r["url"]),
+                         (BROWSER_CHECK_UPLOAD, ["a warning"], BEAST.base_url + "/images/new"))
+
+    def test_danbooru(self):
+        aib = next(d for d in DESTINATIONS if d.id == "aibooru")
+        with mock.patch("platforms.danbooru.requests.get", return_value=challenged()):
+            r = danbooru.check_login(aib, {"username": "alice", "api_key": KEY})
+        self.assertEqual((r["status"], r["message"]), ("failure", BROWSER_CHECK_LOGIN))
+        r = danbooru._http_failure(aib, challenged(), "Upload step", (KEY,), [])
+        self.assertEqual((r["message"], r["url"]),
+                         ("Upload step: " + BROWSER_CHECK_UPLOAD, aib.base_url + "/uploads/new"))
+        # At the post step the file is already up, so "nothing was uploaded" would be wrong.
+        r = danbooru._http_failure(aib, challenged(), "Post step", (KEY,), [], "https://x/u/1")
+        self.assertEqual((r["message"], r["url"]), ("Post step: " + BROWSER_CHECK, "https://x/u/1"))
+
+    def test_shimmie(self):
+        from platforms import shimmie
+        paw = next(d for d in DESTINATIONS if d.id == "pawbooru")
+        extras = {"username": "alice", "api_key": KEY, "parent_id": None}
+        with mock.patch("platforms.shimmie.requests.post", return_value=challenged()):
+            r = shimmie.check_login(paw, extras)
+            self.assertEqual((r["status"], r["message"]), ("failure", BROWSER_CHECK_LOGIN))
+            md = {"sources": [], "description": "", "shimmie": {"tags": "fox", "rating": "s"}}
+            r = shimmie.upload(paw, FILE, md, extras)
+            self.assertEqual((r["message"], r["on_site"], r["url"]),
+                             (BROWSER_CHECK_UPLOAD, False, "https://pawbooru.org/upload"))
+        login = response(200, '{"data": {"login": {"user": {"name": "alice"}, "session": "s"}}}')
+        with mock.patch("platforms.shimmie.requests.post", side_effect=[login, challenged()]), \
+                mock.patch("platforms.shimmie.requests.get", return_value=response(200, "[]")):
+            r = shimmie.upload(paw, FILE, md, extras)
+        self.assertEqual((r["message"], r["on_site"], r["url"]),
+                         (BROWSER_CHECK_UPLOAD, False, "https://pawbooru.org/upload"))
+
+    def test_wording(self):
+        # The words people see on the check, a way on, and no blame on the login.
+        for text in (BROWSER_CHECK_LOGIN, BROWSER_CHECK_UPLOAD):
+            self.assertIn('"Verify you are human"', text)
+            self.assertIn("isn't a problem with your login", text)
+            self.assertIn("in your browser as usual", text)
+        self.assertIn("nothing was uploaded", BROWSER_CHECK_UPLOAD)
+        self.assertIn("linked below", BROWSER_CHECK_UPLOAD)

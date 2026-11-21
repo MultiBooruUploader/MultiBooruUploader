@@ -30,11 +30,12 @@ from urllib.parse import quote
 
 import requests
 
-from .base import (ALREADY_ON_SITE, HIDDEN, RATE_LIMITED, TIMEOUT, Destination, UploadFile,
+from .base import (ALREADY_ON_SITE, BROWSER_CHECK, BROWSER_CHECK_LOGIN, BROWSER_CHECK_UPLOAD,
+                   HIDDEN, RATE_LIMITED, TIMEOUT, Destination, UploadFile, browser_check,
                    build_user_agent, describe_file, flatten_errors, login_failed, make_preview,
-                   make_result, network_error_result, normalize_space_tags, number_category, parse_json,
-                   preview_request, redact, safe_https_url, space_tag_count, suggestion,
-                   suggestions)
+                   make_result, network_error_result, normalize_space_tags, number_category,
+                   parse_json, preview_request, redact, safe_https_url, space_tag_count,
+                   suggestion, suggestions)
 from .markup import dtext_for_danbooru
 
 ENGINE = "Danbooru"
@@ -145,6 +146,8 @@ def check_login(dest: Destination, extras: dict) -> dict:
     if response.status_code == 200 and isinstance(body, dict) and body.get("name"):
         name = redact(body["name"], api_key)
         return make_result(dest, "success", f"Login OK for {name}.", on_site=False)
+    if browser_check(response):
+        return make_result(dest, "failure", BROWSER_CHECK_LOGIN, on_site=False)
     if response.status_code in (401, 403) or response.status_code == 200:
         return make_result(dest, "failure", login_failed(dest))
     return make_result(dest, "failure", f"Unexpected response (HTTP {response.status_code}).")
@@ -176,9 +179,20 @@ def _error_text(response, *secrets) -> str:
     return redact(response.text, *secrets)
 
 
+# The site's own upload form, linked when the app can't post (Cloudflare's check).
+UPLOAD_PAGE = "/uploads/new"
+
+
 def _http_failure(dest, response, stage: str, secrets, warnings, extra_url=None) -> dict:
     status = response.status_code
-    if status == 401:
+    if browser_check(response):
+        # The first step's check stops everything (link: the site's upload form); at the post
+        # step the file is already up, and the link is to it.
+        if stage == "Upload step":
+            msg, extra_url = BROWSER_CHECK_UPLOAD, extra_url or dest.base_url + UPLOAD_PAGE
+        else:
+            msg = BROWSER_CHECK
+    elif status == 401:
         msg = login_failed(dest)
     elif status == 403:
         msg = "Not allowed (account restricted, banned, or out of upload slots)."

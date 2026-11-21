@@ -438,3 +438,24 @@ class RouteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BrowserCheckPauseTests(unittest.TestCase):
+    setUp, make = SuggesterTests.setUp, SuggesterTests.make
+
+    def test_a_browser_check_pauses_that_site_for_ten_minutes(self):
+        now = [1000.0]
+
+        checked = FakeResponse(403, b"Just a moment...")
+        checked.headers = {"cf-mitigated": "challenge"}
+        s, fake = self.make(answer_for({"pawbooru.org": checked,
+                                        "blep.art": e621("fox")}), clock=lambda: now[0])
+        paw, blep = BY_ID["pawbooru"], BY_ID["blep"]
+        self.assertIsNone(s.site_suggestions(paw, "fox"))
+        now[0] += 60
+        self.assertIsNone(s.site_suggestions(paw, "foxes"))
+        self.assertEqual(len(fake.calls), 1)  # not asked again while paused
+        self.assertEqual([t["name"] for t in s.site_suggestions(blep, "fox")], ["fox"])
+        now[0] += suggest.PAUSE
+        self.assertIsNone(s.site_suggestions(paw, "fox"))
+        self.assertEqual(len(fake.calls), 3)  # asked again once the pause is over

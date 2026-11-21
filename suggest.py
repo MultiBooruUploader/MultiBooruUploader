@@ -14,6 +14,8 @@ parse_suggestions of its adapter) and combines the answers. Rules:
   login, no cookies). Redirects aren't followed; an answer over 256 KB is ignored.
 - Any failure gives no suggestions from that site. Only the site and the kind of failure are
   logged, never the text.
+- A site answering with Cloudflare's browser check (which the app can't pass) isn't asked
+  again for 10 minutes (PAUSE), instead of once a second while you type.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from itertools import zip_longest
 import requests
 
 from platforms import FAMILY_MODULES
-from platforms.base import build_user_agent
+from platforms.base import browser_check, build_user_agent
 
 INTERVAL = 1.0  # seconds between two requests to the same site
 REMEMBER = 10 * 60  # seconds an answer is kept
@@ -37,6 +39,7 @@ MAX_REMEMBERED = 2000
 TIMEOUT = 5  # seconds for connecting, and for each read
 DEADLINE = 10  # seconds for a whole answer: a site sending a trickle doesn't hold its turn
 MAX_ANSWER = 256 * 1024
+PAUSE = 10 * 60  # seconds a site isn't asked after a browser check
 MAX_SHOWN = 10  # the default; [suggestions] max_shown in settings.toml, 1 to 20
 # Each site's first 10 at most. Most lookups are asked for 10; e621ng's takes no limit and
 # sends its own number, so the cap is here, which keeps taking turns fair.
@@ -54,6 +57,7 @@ class _Site:
         self.newest = 0
         self.busy = False
         self.last_sent = float("-inf")
+        self.paused_until = float("-inf")  # after a browser check (PAUSE)
         self.session = requests.Session()
         self.session.trust_env = False  # no proxy credentials or .netrc logins from the system
 
@@ -101,6 +105,8 @@ class Suggester:
         if hit is not None:
             return hit
         with site.cond:
+            if self._clock() < site.paused_until:
+                return None
             while True:
                 if ticket != site.newest:
                     return STALE
@@ -111,7 +117,7 @@ class Suggester:
             site.busy = True
             site.last_sent = self._clock()
         try:
-            tags = self._ask(site.session, dest, text)
+            tags = self._ask(site, dest, text)
         finally:
             with site.cond:
                 site.busy = False
@@ -120,14 +126,20 @@ class Suggester:
             self._remember(key, tags)
         return tags
 
-    def _ask(self, session, dest, text: str) -> list[dict] | None:
+    def _ask(self, site: _Site, dest, text: str) -> list[dict] | None:
         module = FAMILY_MODULES[dest.family]
         started = self._clock()
         try:
-            with session.get(module.suggest_url(dest, text), timeout=TIMEOUT, stream=True,
+            with site.session.get(module.suggest_url(dest, text), timeout=TIMEOUT, stream=True,
                              allow_redirects=False,
                              headers={"User-Agent": build_user_agent(dest, None),
                                       "Accept": module.SUGGEST_ACCEPT}) as response:
+                if browser_check(response, read_body=False):
+                    with site.cond:
+                        site.paused_until = self._clock() + PAUSE
+                    log.info("Tag suggestions from %s: browser check (Cloudflare); not asked "
+                             "again for %d minutes", dest.name, PAUSE // 60)
+                    return None
                 if response.status_code != 200:
                     log.info("Tag suggestions from %s: HTTP %s", dest.name, response.status_code)
                     return None

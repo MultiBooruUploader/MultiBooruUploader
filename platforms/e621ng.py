@@ -20,9 +20,10 @@ from urllib.parse import quote
 
 import requests
 
-from .base import (ALREADY_ON_SITE, HIDDEN, RATE_LIMITED, SQE_RATINGS, TIMEOUT, Destination,
-                   UploadFile, build_user_agent, describe_file, login_failed, make_preview,
-                   make_result, network_error_result, normalize_space_tags, number_category, parse_json,
+from .base import (ALREADY_ON_SITE, BROWSER_CHECK_LOGIN, BROWSER_CHECK_UPLOAD, HIDDEN,
+                   RATE_LIMITED, SQE_RATINGS, TIMEOUT, Destination, UploadFile, browser_check,
+                   build_user_agent, describe_file, login_failed, make_preview, make_result,
+                   network_error_result, normalize_space_tags, number_category, parse_json,
                    preview_request, redact, safe_https_url, space_tag_count, suggestion,
                    suggestions)
 
@@ -124,6 +125,8 @@ def check_login(dest: Destination, extras: dict) -> dict:
         return network_error_result(dest, exc, api_key, username, may_have_posted=False)
     if response.status_code == 200:
         return make_result(dest, "success", f"Login OK for {username}.", on_site=False)
+    if browser_check(response):
+        return make_result(dest, "failure", BROWSER_CHECK_LOGIN, on_site=False)
     if response.status_code in (401, 403, 404):
         return make_result(dest, "failure", login_failed(dest) + KEYS_EXPIRE)
     return make_result(dest, "failure", f"Unexpected response (HTTP {response.status_code}).")
@@ -150,8 +153,14 @@ def upload(dest: Destination, file: UploadFile, metadata: dict, extras: dict) ->
     return interpret_response(dest, response, api_key, username)
 
 
+# The site's own upload form, linked when the app can't post (Cloudflare's check).
+UPLOAD_PAGE = "/uploads/new"
+
+
 def interpret_response(dest: Destination, response, api_key: str = "", username: str = "") -> dict:
     status = response.status_code
+    if browser_check(response):
+        return make_result(dest, "failure", BROWSER_CHECK_UPLOAD, dest.base_url + UPLOAD_PAGE)
     body = parse_json(response)
     body = body if isinstance(body, dict) else {}
     reason = body.get("reason")
