@@ -1,7 +1,9 @@
 """Scores -> tags. Pure Python: scores come in as a plain sequence.
 
-- Hydra: each tag's own calibrated threshold (balanced, f1.0@0.1, from the export's
-  tags.json) or one number from the settings; then, as Hydra's "inherit" mode, every chosen
+- Hydra: each tag's own threshold from one of Hydra's presets (balanced, f1.0@0.1, is the
+  export's tags.json; careful, moderate and strict are in hydra_presets.json, computed the same
+  way from Hydra's calibration data) or one number from the settings; then, as Hydra's
+  "inherit" mode, every chosen
   tag also adds every tag it implies (through chains), whatever that tag's own score, and an
   implied tag takes the higher of the two scores.
 - WD v3: one threshold for general tags, one for characters.
@@ -10,12 +12,15 @@
 """
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Sequence
+from pathlib import Path
 
 SUGGESTED = frozenset({"general", "species", "character", "copyright"})
 HYDRA_RATINGS = frozenset({"safe", "questionable", "explicit"})  # listed as general tags
 WD_CATEGORIES = {0: "general", 3: "copyright", 4: "character", 9: "rating"}
+PRESETS_FILE = Path(__file__).with_name("hydra_presets.json")
 
 
 def norm(tag: str) -> str:
@@ -30,8 +35,18 @@ def _result(chosen: dict[int, float], names, categories) -> list[dict]:
     return out
 
 
+def load_presets(path: Path = PRESETS_FILE) -> dict[str, list[float]]:
+    """{preset: one threshold per tag, in tags.json's order}; math.inf means never added."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    table = data["thresholds"]
+    return {name: [math.inf if i is None else float(table[i]) for i in p["levels"]]
+            for name, p in data["presets"].items()}
+
+
 class HydraTags:
-    def __init__(self, meta: dict):
+    def __init__(self, meta: dict, presets: dict[str, list[float]] | None = None):
+        """meta: the export's tags.json. presets: load_presets(); without them, only
+        "balanced" (tags.json's own thresholds) and single numbers work."""
         tags = meta["tags"]
         self.names = [t["name"] for t in tags]
         index = {n.lower(): i for i, n in enumerate(self.names)}
@@ -42,13 +57,20 @@ class HydraTags:
                            and math.isfinite(t["threshold"]) else math.inf for t in tags]
         self.implies = [[index[x.lower()] for x in t.get("implies", ()) if x.lower() in index]
                         for t in tags]
+        self.presets = {**(presets or {}), "balanced": self.thresholds}
+        if any(len(v) != len(self.names) for v in self.presets.values()):
+            raise ValueError("the presets don't match the tag list")
 
-    def choose(self, probs: Sequence[float], threshold="calibrated",
+    def choose(self, probs: Sequence[float], threshold: str | float = "balanced",
                exclude: Sequence[str] = ()) -> list[dict]:
+        """threshold: a preset's name, or one number for every tag."""
         if len(probs) != len(self.names):
             raise ValueError("score count doesn't match the tag list")
-        if threshold == "calibrated":
-            start = [i for i, p in enumerate(probs) if p >= self.thresholds[i]]
+        if isinstance(threshold, str):
+            if threshold not in self.presets:
+                raise ValueError("unknown preset")
+            limits = self.presets[threshold]
+            start = [i for i, p in enumerate(probs) if p >= limits[i]]
         else:
             start = [i for i, p in enumerate(probs) if p >= threshold]
         chosen: dict[int, float] = {}

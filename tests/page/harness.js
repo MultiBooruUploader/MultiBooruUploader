@@ -73,7 +73,7 @@ function autotagStatus(overrides = {}) {
     model: { name, size }, download: { state: "idle", done: 0, total: 0, message: "" } });
   const body = { kinds: { furry: kind("Hydra 3.5", 2106857330),
                           anime: kind("WD EVA02-Large Tagger v3", 1260744467) },
-                 busy: false, max_new_tags: 150,
+                 busy: false, max_new_tags: 200,
                  libraries: { state: "ready", done: 0, total: 0, message: "",
                               download_size: 50000000, installed_size: 160000000 } };
   for (const [k, v] of Object.entries(overrides)) Object.assign(k === "libraries" ? body.libraries : body.kinds[k], v);

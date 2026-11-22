@@ -43,10 +43,10 @@ class SettingsTest(unittest.TestCase):
     def test_defaults(self):
         s = settings.parse("")
         self.assertEqual(s, settings.Settings())
-        self.assertEqual(s.furry_threshold, "calibrated")
+        self.assertEqual(s.furry_threshold, "balanced")
         self.assertEqual(s.anime_general_threshold, 0.35)
         self.assertEqual(s.anime_character_threshold, 0.85)
-        self.assertEqual(s.max_new_tags, 150)
+        self.assertEqual(s.max_new_tags, 200)
         self.assertEqual(s.unload_after_minutes, 10)
         self.assertEqual(settings.parse("[auto_tag]\n"), settings.Settings())
 
@@ -89,8 +89,8 @@ class SettingsTest(unittest.TestCase):
         self.assertStops("[auto_tag]\nanime_general_threshold = true\n", "anime_general_threshold")
         self.assertStops("[auto_tag]\nmax_new_tags = 0\n", "max_new_tags", "1 to 300")
         self.assertStops("[auto_tag]\nmax_new_tags = 5.5\n", "whole number")
-        self.assertStops('[auto_tag]\nfurry_threshold = "strict"\n', "furry_threshold",
-                         '"calibrated"')
+        self.assertStops('[auto_tag]\nfurry_threshold = "calibrated"\n', "furry_threshold",
+                         '"balanced", "careful", "moderate" or "strict"', "0.05 to 0.95")
         self.assertStops("[auto_tag]\nfurry_threshold = 1.5\n", "furry_threshold")
         self.assertStops('[auto_tag]\nexclude_tags = "solo"\n', "exclude_tags")
         self.assertStops('[auto_tag]\nexclude_tags = [1]\n', "exclude_tags")
@@ -124,6 +124,14 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings.parse(example), settings.Settings())
         # The same lines as the file the app writes.
         self.assertTrue(settings.TEMPLATE.endswith(example), example)
+
+    def test_furry_presets(self):
+        for name in settings.FURRY_PRESETS:
+            self.assertEqual(settings.parse(f'[auto_tag]\nfurry_threshold = "{name}"\n')
+                             .furry_threshold, name)
+        # One word to change: capitals and spaces around it don't matter.
+        self.assertEqual(settings.parse('[auto_tag]\nfurry_threshold = " Careful "\n')
+                         .furry_threshold, "careful")
 
     def test_suggestions_switch(self):
         self.assertTrue(settings.Settings().suggestions_enabled)

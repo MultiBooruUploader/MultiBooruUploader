@@ -106,7 +106,7 @@ class Tagger:
         else:
             self.pos = np.load(d / "pos_embed.npy", allow_pickle=False).astype(np.float32)
             meta = json.loads((d / "tags.json").read_text(encoding="utf-8"))
-            self.tags = postprocess.HydraTags(meta)
+            self.tags = postprocess.HydraTags(meta, postprocess.load_presets())
 
     def tag(self, data: bytes) -> list[dict]:
         from tagger import preprocess

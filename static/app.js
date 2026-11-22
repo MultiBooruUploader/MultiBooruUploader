@@ -1946,7 +1946,7 @@
     const area = tagArea(family);
     const comma = isComma(family);
     const have = new Set(boxTags(family).map(tagKey));
-    const max = autotagStatus ? Number(autotagStatus.max_new_tags) || 150 : 150;
+    const max = autotagStatus ? Number(autotagStatus.max_new_tags) || 200 : 200;
     const added = [];
     let already = 0;
     let over = 0;
@@ -1977,7 +1977,8 @@
     }
     const parts = [`Added ${plural(added.length, "new tag")}`];
     if (already) parts.push(`${already} ${already === 1 ? "was" : "were"} already there`);
-    let line = parts.join("; ") + ". Your own tags were kept. Check them before posting.";
+    let line = parts.join("; ") + ". Your own tags were kept. Auto-Tag can be wrong, so check " +
+      "tags before posting; the least certain are at the end.";
     if (over) line += ` ${over} more were left out (the limit is ${max}).`;
     showAutotag(family, { title: "Auto-tagging complete.", lines: [line],
                           actions: [["Undo", () => undoAutotag(family), true]] });

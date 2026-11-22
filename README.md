@@ -432,9 +432,11 @@ rating. Your images never leave your computer.
 
 - **The first time,** Auto-Tag asks before a one-time download: the tagger, plus about 50 MB
   of libraries shared by both. Then it works offline.
-- **Check the suggestions before posting.** The message under the box says how many tags were
-  added and how many were already there. **Undo** removes the added tags but keeps what
-  you've typed since. At most 150 are added, most likely first.
+- **Auto-Tag can be wrong, so check tags before posting.** The message under the box says how
+  many tags were added and how many were already there. **Undo** removes the added tags but
+  keeps what you've typed since. At most 200 are added, most certain first, so the least
+  certain are at the end. For fewer, more certain tags from the furry tagger, see
+  `furry_threshold` in the [settings file](#settings-file).
 - **Only the box you choose.** A run adds tags only to the box whose Auto-Tag you pressed.
   Pressing Auto-Tag on another selected furry box for the same image adds the same suggestions
   straight away, in that box's format.
@@ -637,6 +639,12 @@ themselves.
   taggers on another drive (`models_folder` in the [settings file](#settings-file)).
 - **"This image couldn't be read for Auto-Tag":** the file may be damaged, or in a format the
   tagger can't read. It works with PNG, JPEG, WebP and the first frame of a GIF.
+- **Auto-Tag adds tags that don't fit, or more tags than you want:** Auto-Tag can be wrong, so
+  check its tags before posting. It adds the least certain ones last, so check those most
+  closely; **Undo** removes everything it added. For fewer, more certain tags from the furry
+  tagger, change `furry_threshold` in the [settings file](#settings-file) from `"balanced"` to
+  `"careful"`, `"moderate"` or `"strict"`, then start the app again. Tags you never want added
+  can go in `exclude_tags`.
 
 </details>
 
@@ -684,10 +692,11 @@ The file holds these lines (the values shown are the defaults):
 
 ```toml
 [auto_tag]
-furry_threshold = "calibrated"     # or one number for every tag, 0.05 to 0.95
+furry_threshold = "balanced"       # or "careful", "moderate", "strict": fewer tags, each
+                                   # more certain; or one number for every tag, 0.05 to 0.95
 anime_general_threshold = 0.35     # 0.05 to 0.95; lower adds more, less certain tags
 anime_character_threshold = 0.85   # 0.05 to 0.95
-max_new_tags = 150                 # 1 to 300
+max_new_tags = 200                 # 1 to 300
 exclude_tags = []                  # tags never to add, e.g. ["simple_background"]
 unload_after_minutes = 10          # 1 to 1440
 # models_folder = "D:/MultiBooruUploader models"   # keep the taggers somewhere else
@@ -703,8 +712,16 @@ highlight = true                   # false: plain tag boxes, no box drawn around
 ```
 
 `max_shown` is how many suggestions a tag box shows at most. Each site sends up to 10, so
-more than 10 only matters in a box two sites share. `"calibrated"` uses the furry tagger's own
-threshold for each tag. The file is read when the app starts; if a value is wrong, the app
+more than 10 only matters in a box two sites share.
+
+`furry_threshold` sets how sure the furry tagger must be before it adds a tag. `"balanced"`
+(the default) adds the most correct tags. `"careful"`, `"moderate"` and `"strict"` add about
+15%, 35% and 55% fewer tags: fewer mistakes, but some correct tags are left out too. They're
+Hydra's own presets, each with its own threshold for every tag; a number instead uses that one
+threshold for every tag. `exclude_tags` lists tags Auto-Tag never adds, if there are some you
+always remove. `max_new_tags` is the most tags one run adds; the least certain are left out.
+
+The file is read when the app starts; if a value is wrong, the app
 says which one and stops, so you can fix it. A missing line means its default; delete the
 file to go back to the defaults (the app writes it again). The app never changes a file
 that's already there, so a file from an older version doesn't list newer settings; add them
@@ -810,6 +827,8 @@ projects, as long as the license text goes with it. It comes with no warranty.
 - Part of `tagger/preprocess.py` is adapted from RedRocket's
   [Hydra](https://huggingface.co/RedRocket/Hydra) code and stays under the Apache License 2.0
   (marked in the file; the license text is in `tagger/LICENSE-Apache-2.0.txt`).
+- `tagger/hydra_presets.json` holds the furry tagger's presets: thresholds computed from
+  Hydra 3.5's own calibration data (RedRocket), under the Apache License 2.0 like the model.
 - The Auto-Tag taggers aren't part of the download: the app downloads them from Hugging Face
   when you ask. Both are under the Apache License 2.0: Hydra 3.5 (in its ONNX version) and
   WD EVA02-Large Tagger v3.

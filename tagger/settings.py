@@ -18,6 +18,8 @@ from pathlib import Path
 from tagger import paths
 
 _AGAIN = "Change or remove it, then start the app again."
+# The furry tagger's presets, most tags first (tagger/hydra_presets.json; balanced is tags.json).
+FURRY_PRESETS = ("balanced", "careful", "moderate", "strict")
 log = logging.getLogger("mbu.settings")
 
 
@@ -27,10 +29,10 @@ class SettingsError(Exception):
 
 @dataclass(frozen=True)
 class Settings:
-    furry_threshold: str | float = "calibrated"
+    furry_threshold: str | float = "balanced"
     anime_general_threshold: float = 0.35
     anime_character_threshold: float = 0.85
-    max_new_tags: int = 150
+    max_new_tags: int = 200
     exclude_tags: tuple[str, ...] = field(default_factory=tuple)
     unload_after_minutes: int = 10
     models_folder: str | None = None
@@ -47,10 +49,11 @@ TEMPLATE = """# MultiBooruUploader settings. Change a value, save this file, the
 # so you can fix it. Delete this file to go back to the defaults; the app writes it again.
 
 [auto_tag]
-furry_threshold = "calibrated"     # or one number for every tag, 0.05 to 0.95
+furry_threshold = "balanced"       # or "careful", "moderate", "strict": fewer tags, each
+                                   # more certain; or one number for every tag, 0.05 to 0.95
 anime_general_threshold = 0.35     # 0.05 to 0.95; lower adds more, less certain tags
 anime_character_threshold = 0.85   # 0.05 to 0.95
-max_new_tags = 150                 # 1 to 300
+max_new_tags = 200                 # 1 to 300
 exclude_tags = []                  # tags never to add, e.g. ["simple_background"]
 unload_after_minutes = 10          # 1 to 1440
 # models_folder = "D:/MultiBooruUploader models"   # keep the taggers somewhere else
@@ -86,11 +89,13 @@ def _show(value) -> str:
 
 
 def _furry_threshold(value) -> str | float:
-    if value == "calibrated":
-        return value
     if isinstance(value, str):
-        raise SettingsError(f'{paths.SETTINGS_FILE}: furry_threshold must be "calibrated" or a '
-                            f"number from 0.05 to 0.95 (it is {_show(value)}). {_AGAIN}")
+        name = value.strip().lower()
+        if name in FURRY_PRESETS:
+            return name
+        raise SettingsError(f'{paths.SETTINGS_FILE}: furry_threshold must be "balanced", '
+                            f'"careful", "moderate" or "strict", or a number from 0.05 to 0.95 '
+                            f"(it is {_show(value)}). {_AGAIN}")
     return _number("furry_threshold", value, 0.05, 0.95)
 
 

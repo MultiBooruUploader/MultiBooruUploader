@@ -108,7 +108,7 @@ function deferred() {
     run.resolve();
     await wait();
     ok($("e621ng_tags").value === "Solo  my_tag anthro red_fox nick_wilde", "added after the user's tags: " + $("e621ng_tags").value);
-    ok(/Added 3 new tags; 1 was already there\. Your own tags were kept\. Check them before posting\./.test(box("e621ng").textContent),
+    ok(/Added 3 new tags; 1 was already there\. Your own tags were kept\. Auto-Tag can be wrong, so check tags before posting; the least certain are at the end\./.test(box("e621ng").textContent),
        "counts: " + box("e621ng").textContent);
     ok(d.querySelector('input[name="e621ng_rating"]:checked').value === "s", "the rating is never changed");
     ok(!$("submit").disabled && /^Post Image to/.test($("submit").textContent), "Post Image released");

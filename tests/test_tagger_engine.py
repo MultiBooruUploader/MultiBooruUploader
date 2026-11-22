@@ -4,6 +4,7 @@ stand-in worker process) and the routes. No real models and no network."""
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import subprocess
@@ -70,6 +71,66 @@ class HydraTagsTest(unittest.TestCase):
     def test_wrong_length(self):
         with self.assertRaises(ValueError):
             self.tags.choose([0.5])
+
+    def test_presets(self):
+        inf = float("inf")
+        tags = postprocess.HydraTags(hydra_meta(), {
+            "careful": [0.7, 0.9, 0.9, 0.2, 0.1, 0.1, inf],
+            "strict": [0.95, 0.9, 0.9, 0.5, 0.1, 0.1, inf]})
+        probs = [0.6, 0.1, 0.05, 0.3, 0.0, 0.0, 0.99]
+        self.assertEqual(self.names(tags.choose(probs, "balanced")), ["a", "b", "c", "d"])
+        self.assertEqual(self.names(tags.choose(probs, "careful")), ["d"])
+        self.assertEqual(self.names(tags.choose(probs, "strict")), [])
+        with self.assertRaises(ValueError):
+            tags.choose(probs, "unknown")
+        with self.assertRaises(ValueError):
+            postprocess.HydraTags(hydra_meta(), {"careful": [0.5]})
+
+
+class HydraPresetsFileTest(unittest.TestCase):
+    """tagger/hydra_presets.json: made by a private tool from Hydra's calibration data."""
+
+    def setUp(self):
+        self.data = json.loads(postprocess.PRESETS_FILE.read_text(encoding="utf-8"))
+        self.presets = postprocess.load_presets()
+
+    def test_names_match_the_settings(self):
+        from tagger.settings import FURRY_PRESETS
+        self.assertEqual(tuple(self.presets), FURRY_PRESETS)
+
+    def test_tied_to_the_pinned_tags_json(self):
+        from tagger.registry import HYDRA_35
+        pinned = next(f for f in HYDRA_35.files if f.name == "tags.json")
+        self.assertEqual((self.data["model"], self.data["tags_sha256"]),
+                         (HYDRA_35.id, pinned.sha256))
+
+    def test_shape(self):
+        table = self.data["thresholds"]
+        self.assertEqual(len(table), 99)
+        self.assertEqual(table, sorted(table))
+        self.assertTrue(all(0 < t < 1 for t in table))
+        for name, values in self.presets.items():
+            self.assertEqual(len(values), self.data["tag_count"], name)
+
+    def test_each_preset_adds_fewer_tags(self):
+        inf = float("inf")
+        names = list(self.presets)
+        for looser, stricter in itertools.pairwise(names):
+            # More tags are never added, and per tag the threshold is mostly higher.
+            self.assertGreater(self.presets[stricter].count(inf), self.presets[looser].count(inf))
+            higher = sum(s > t for t, s in zip(self.presets[looser], self.presets[stricter],
+                                               strict=True))
+            self.assertGreater(higher, len(self.presets[looser]) // 2, stricter)
+
+    def test_balanced_is_tags_json(self):
+        """With the furry tagger downloaded: balanced is exactly tags.json's thresholds."""
+        from tagger import paths, store
+        from tagger.registry import HYDRA_35
+        path = store.model_dir(paths.models_dir(), HYDRA_35) / "tags.json"
+        if not path.exists():
+            self.skipTest("the furry tagger isn't downloaded")
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(postprocess.HydraTags(meta).thresholds, self.presets["balanced"])
 
 
 class WdTagsTest(unittest.TestCase):
@@ -705,7 +766,7 @@ class FakeEngine:
 
     def status(self, downloader):
         return {"kinds": {k: {"available": True} for k in self.models}, "busy": False,
-                "max_new_tags": 150}
+                "max_new_tags": 200}
 
     def tag(self, kind, data):
         if self.error:
@@ -758,7 +819,7 @@ class RoutesTest(unittest.TestCase):
     def test_status(self):
         resp = self.client.get("/autotag/status", base_url=self.BASE)
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.get_json()["max_new_tags"], 150)
+        self.assertEqual(resp.get_json()["max_new_tags"], 200)
 
     def test_guard_on_every_route(self):
         self.assertEqual(self.client.get("/autotag/status", base_url="http://evil:5000")
