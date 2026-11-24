@@ -521,8 +521,8 @@ themselves.
   `start.bat` from the extracted folder.
 - **The browser didn't open:** open **http://127.0.0.1:5000** yourself while the app's window is
   open.
-- **"This site can't be reached" at 127.0.0.1:5000, or "Could not reach the local app. Is it
-  still running?":** the app's window was closed, so the app stopped. Start it again; what you
+- **"This site can't be reached" at 127.0.0.1:5000, or "Can't reach the app. Is its window
+  still open?":** the app's window was closed, so the app stopped. Start it again; what you
   typed stays until you reload the page.
 - **"Port 5000 is already in use":** the app is already running, probably in another window;
   use that one, or close it first. If another program uses port 5000, set `MBU_PORT` (see

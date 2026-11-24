@@ -113,7 +113,7 @@ const box = (family) => $(`${family}_tags`).value;
     $("preview").click(); await wait();
     return [...$("check-summary").querySelectorAll("li")].map((li) => li.textContent);
   };
-  const ARTIST = "AIBooru: no artist tag; the site requires one. Add artist:name, or for your own generations, self-upload and artist:<your AIBooru name>.";
+  const ARTIST = "AIBooru: no artist tag, which the site requires. Add artist:name, or for your own generations, self-upload and artist:<your AIBooru name>.";
   $("danbooru_tags").value = "1girl solo";
   ok((await summaryNotes()).includes(ARTIST), "no artist tag: noted");
   setConfirm(false);
@@ -192,7 +192,7 @@ const box = (family) => $(`${family}_tags`).value;
   ok(/ · missing character:luna_\(gridanon\) \(Pawbooru\)$/.test(pawStatus()),
      "a clue in another box: Pawbooru's counter names the tag: " + pawStatus());
   notes = await summaryNotes();
-  const CLUE = "Pawbooru: no character tag for luna (gridanon), which the BeastForge & Tantabus box has. Add character:luna_(gridanon).";
+  const CLUE = "Pawbooru: add character:luna_(gridanon), which the BeastForge & Tantabus box has (or this site's spelling of the name).";
   ok(notes.includes(CLUE) && !notes.includes(GENTLE), "the note names it: " + notes.join(" | "));
 
   // A plain luna in Pawbooru's box doesn't count (it needs character:); character:luna_(gridanon) does.
@@ -200,7 +200,7 @@ const box = (family) => $(`${family}_tags`).value;
   ok(/missing character:luna_\(gridanon\)/.test(pawStatus()), "plain name doesn't count: " + pawStatus());
   setBox("shimmie", "artist:gridanon character:luna_(gridanon) solo");
   ok(!/character/.test(pawStatus()), "character: counts: " + pawStatus());
-  ok(!(await summaryNotes()).some((n) => n.startsWith("Pawbooru: no character")), "and no note");
+  ok(!(await summaryNotes()).some((n) => /^Pawbooru: (add|no) character/.test(n)), "and no note");
 
   // Each character is checked: one Pawbooru has, one it lacks, from two boxes. A learned
   // character (AIBooru's hatsune_miku, from a suggestion) is a clue too.
@@ -208,15 +208,15 @@ const box = (family) => $(`${family}_tags`).value;
   setBox("danbooru", "artist:gridanon hatsune_miku 1girl");
   setBox("philomena", "safe, creator:gridanon, oc:luna (gridanon), oc:nyx, fox");
   notes = await summaryNotes();
-  const TWO = "Pawbooru: no character tag for nyx and hatsune_miku, which the BeastForge & Tantabus and AIBooru boxes have. Add character:nyx and character:hatsune_miku.";
+  const TWO = "Pawbooru: add character:nyx and character:hatsune_miku, which the BeastForge & Tantabus and AIBooru boxes have (or this site's spelling of the names).";
   ok(notes.includes(TWO), "two boxes, two missing: " + notes.join(" | "));
   ok(/ · missing character:nyx and character:hatsune_miku \(Pawbooru\)$/.test(pawStatus()),
      "the counter names both: " + pawStatus());
   setBox("philomena", "safe, creator:gridanon, oc:luna (gridanon), oc:nyx, oc:ash, oc:pip, fox");
   ok(/ · missing character:nyx, character:ash and 2 more \(Pawbooru\)$/.test(pawStatus()),
      "more than two: two named, then the rest counted: " + pawStatus());
-  ok((await summaryNotes()).some((n) => n.includes("no character tag for nyx, ash, pip and 1 more,") &&
-     n.endsWith("Add character:nyx, character:ash, character:pip and 1 more.")), "the note: three named, then the rest counted");
+  ok((await summaryNotes()).some((n) => n.startsWith("Pawbooru: add character:nyx, character:ash, character:pip and 1 more, which")),
+     "the note: three named, then the rest counted");
   setBox("philomena", "safe, creator:gridanon, oc:luna (gridanon), oc:nyx, fox");
 
   // Pawbooru not selected: nothing.
@@ -226,7 +226,7 @@ const box = (family) => $(`${family}_tags`).value;
   // A clue only counts from a selected box: AIBooru deselected, its hatsune_miku isn't one.
   tick("aibooru", false);
   notes = await summaryNotes();
-  ok(notes.some((n) => n.includes("for nyx, which the BeastForge & Tantabus box has")) &&
+  ok(notes.some((n) => n.includes("add character:nyx, which the BeastForge & Tantabus box has")) &&
      !notes.some((n) => n.includes("hatsune_miku")), "a deselected box is no clue: " + notes.join(" | "));
 
   // AIBooru's characters: the same clue rule. A plain name known to be a character counts
@@ -242,15 +242,37 @@ const box = (family) => $(`${family}_tags`).value;
   setBox("danbooru", "artist:gridanon original 1girl");
   ok(!(await summaryNotes()).includes(GENTLE_AIB), "original quiets the gentle note");
   setBox("philomena", "safe, creator:gridanon, oc:luna (gridanon), fox");
-  ok(/ · missing character:luna_\(gridanon\) \(AIBooru\)$/.test(aibStatus()), "original doesn't quiet a clue: " + aibStatus());
-  ok((await summaryNotes()).includes("AIBooru: no character tag for luna (gridanon), which the BeastForge & Tantabus box has. " +
-     "Add character:luna_(gridanon)."), "the note names it");
+  ok(/ · missing character luna_\(gridanon\) \(AIBooru\)$/.test(aibStatus()), "original doesn't quiet a clue; no prefix asked: " + aibStatus());
+  ok((await summaryNotes()).includes("AIBooru: add the character luna_(gridanon), which the BeastForge & Tantabus box has " +
+     "(or this site's spelling of the name)."), "the note names it, without a prefix");
   setBox("danbooru", "artist:gridanon character:luna_(gridanon) original 1girl");
   ok(!/character/.test(aibStatus()), "character: counts: " + aibStatus());
   // A character Pawbooru names is a clue too; hatsune_miku is known (from a suggestion), so
   // plain counts on AIBooru, while Pawbooru still needs character:.
   setBox("shimmie", "artist:gridanon character:luna_(gridanon) character:hatsune_miku solo");
-  ok(/ · missing character:hatsune_miku \(AIBooru\)$/.test(aibStatus()), "a clue from Pawbooru: " + aibStatus());
+  ok(/ · missing character hatsune_miku \(AIBooru\)$/.test(aibStatus()), "a clue from Pawbooru: " + aibStatus());
   setBox("danbooru", "artist:gridanon character:luna_(gridanon) hatsune_miku 1girl");
   ok(!/character/.test(aibStatus()), "a known character, plain, counts on AIBooru: " + aibStatus());
+
+  // Name order: a two-word name matches in either order (sites differ on putting a Japanese
+  // family name first). A qualifier stays part of the name.
+  setBox("danbooru", "artist:gridanon 1girl");
+  setBox("philomena", "safe, creator:gridanon, oc:ran yakumo, fox");
+  setBox("shimmie", "artist:gridanon character:yakumo_ran solo");
+  ok(!/character/.test(pawStatus()), "yakumo_ran is ran yakumo: " + pawStatus());
+  await learn("danbooru", [{ name: "yakumo_ran", category: "character" }]);
+  setBox("danbooru", "artist:gridanon yakumo_ran 1girl");
+  ok(!/character/.test(aibStatus()), "on AIBooru too: " + aibStatus());
+  notes = await summaryNotes();
+  ok(!notes.some((n) => n.includes("ran")), "no note about it: " + notes.join(" | "));
+  setBox("danbooru", "artist:gridanon 1girl");
+  setBox("philomena", "safe, creator:gridanon, oc:ran yakumo (touhou), fox");
+  setBox("shimmie", "artist:gridanon character:yakumo_ran_(touhou) solo");
+  ok(!/character/.test(pawStatus()), "reversed, with the same qualifier: " + pawStatus());
+  setBox("shimmie", "artist:gridanon character:yakumo_ran_(other) solo");
+  ok(/ · missing character:ran_yakumo_\(touhou\) \(Pawbooru\)$/.test(pawStatus()),
+     "a different qualifier is a different character: " + pawStatus());
+  setBox("philomena", "safe, creator:gridanon, oc:ran yakumo chen, fox");
+  setBox("shimmie", "artist:gridanon character:chen_yakumo_ran solo");
+  ok(/missing character:ran_yakumo_chen/.test(pawStatus()), "three words aren't reordered: " + pawStatus());
 })();

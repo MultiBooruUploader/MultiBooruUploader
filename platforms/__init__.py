@@ -125,8 +125,8 @@ DESTINATIONS = [
                          "unless it's your own image.",
                 required_kinds=(
                     KindRule("artist", "artist",
-                             "no artist tag; the site requires one. Add artist:name, or for your "
-                             "own generations, self-upload and artist:<your AIBooru name>."),
+                             "no artist tag, which the site requires. Add artist:name, or for "
+                             "your own generations, self-upload and artist:<your AIBooru name>."),
                     # howto:tag: "All featured characters must be positively identified";
                     # original for art not based on established works. original only quiets
                     # the gentle note: a character another box names is still asked for.

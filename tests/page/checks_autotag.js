@@ -164,7 +164,9 @@ function deferred() {
     btn("danbooru").click();
     await wait();
     ok($("danbooru_tags").value === "tag_0 tag_1", "at most max_new_tags, highest scores first: " + $("danbooru_tags").value);
-    ok(/3 more were left out \(the limit is 2\)/.test(box("danbooru").textContent), "cap explained: " + box("danbooru").textContent);
+    ok(/The 3 least certain were left out \(the limit is 2\)\./.test(box("danbooru").textContent), "cap explained: " + box("danbooru").textContent);
+    ok(/^Auto-tagging complete\.\s*Added 2 new tags\. Auto-Tag can be wrong/.test(box("danbooru").textContent.trim()) &&
+       !/Your own tags/.test(box("danbooru").textContent), "an empty box: no word about your own tags: " + box("danbooru").textContent);
   }
 
   // ---------------------------------------------------------------- errors

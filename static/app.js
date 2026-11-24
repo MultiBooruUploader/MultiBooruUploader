@@ -599,13 +599,16 @@
       missingKinds(family).map(({ box, rule, clues }) =>
         `${box.dataset.name}: ${clues.length ? clueText(rule, clues) : rule.text}`));
   }
-  // "no character tag for luna (gridanon), which the BeastForge & Tantabus box has. Add
-  // character:luna_(gridanon)." At most three named.
+  // "add character:luna_(gridanon), which the BeastForge & Tantabus box has (or this site's
+  // spelling of the name)." Where the site needs no prefix (AIBooru): "add the character
+  // luna_(gridanon), …". At most three named.
   function clueText(rule, clues) {
     const boxes = [...new Set(clues.map((c) => familyShort(c.from)))];
     const which = boxes.length > 1 ? `the ${joinNames(boxes)} boxes have` : `the ${boxes[0]} box has`;
-    return `no ${rule.label} tag for ${someNames(clues.map((c) => c.bare), 3)}, which ${which}. ` +
-      `Add ${someNames(clues.map((c) => c.written), 3)}.`;
+    const names = someNames(clues.map((c) => c.written), 3);
+    const what = rule.prefixed ? names : `the ${rule.label}${clues.length > 1 ? "s" : ""} ${names}`;
+    return `add ${what}, which ${which} (or this site's spelling of the ` +
+      `${clues.length > 1 ? "names" : "name"}).`;
   }
   // "a, b and c", or with more than max: "a, b, c and 2 more".
   function someNames(names, max) {
@@ -632,20 +635,30 @@
       return met && !clues.length ? [] : [{ box, rule, clues }];
     });
   }
+  // How names are matched between boxes: like tagKey, and a two-word name in either order
+  // (ran_yakumo = yakumo_ran: sites differ on putting a Japanese family name first). A
+  // qualifier in brackets stays part of the name: luna_(gridanon) isn't luna_(other).
+  function nameKey(name) {
+    const key = tagKey(name.trim());
+    const m = key.match(/^(.*?)(_?\([^)]*\))?$/);
+    const words = m[1].split("_");
+    return (words.length === 2 ? words.sort().join("_") : m[1]) + (m[2] || "");
+  }
   // Tags of a rule's kind in the other selected boxes that this box lacks, as {from, bare,
-  // written}: written the way this box writes that kind (character:luna_(gridanon) for
-  // Pawbooru). A tag of the kind here counts only with its prefix if the rule says so.
+  // written}: written as the site wants it typed (character:luna_(gridanon) for Pawbooru,
+  // whose rule needs the prefix; the plain name for AIBooru, where an existing character
+  // needs none). A tag of the kind here counts only with its prefix if the rule says so.
   function kindClues(family, rule) {
     const have = new Set(boxTags(family).map((t) => tagKind(family, t))
-      .filter((f) => f.kind === rule.kind && (f.prefixed || !rule.prefixed)).map((f) => tagKey(f.bare)));
-    const prefix = kindMaps(family).write[rule.kind];
+      .filter((f) => f.kind === rule.kind && (f.prefixed || !rule.prefixed)).map((f) => nameKey(f.bare)));
+    const prefix = rule.prefixed ? kindMaps(family).write[rule.kind] : "";
     const comma = isComma(family);
     const clues = [];
     for (const from of activeFamilies()) {
       if (from === family || !tagArea(from)) continue;
       for (const tag of boxTags(from)) {
         const { kind, bare } = tagKind(from, tag);
-        const key = tagKey(bare);
+        const key = nameKey(bare);
         if (kind !== rule.kind || have.has(key)) continue;
         have.add(key);
         const name = comma ? bare.replace(/_/g, " ") : bare.trim().replace(/\s+/g, "_");
@@ -656,12 +669,15 @@
   }
   // The tag counter's words for them: "missing creator tag (BeastForge & Tantabus)", sites
   // with the same words named together. A clue names the tags themselves: "missing
-  // character:luna_(gridanon) (Pawbooru)", at most two, then "and N more".
+  // character:luna_(gridanon) (Pawbooru)", "missing character luna_(gridanon) (AIBooru)", at
+  // most two, then "and N more".
   function missingKindProblems(family) {
     const byWords = new Map();
     for (const { box, rule, clues } of missingKinds(family)) {
       if (rule.clues && !clues.length) continue;  // only the gentle note in Check before posting
-      const what = clues.length ? someNames(clues.map((c) => c.written), 2) : `${rule.label || rule.kind} tag`;
+      const named = someNames(clues.map((c) => c.written), 2);
+      const what = !clues.length ? `${rule.label || rule.kind} tag`
+        : rule.prefixed ? named : `${rule.label || rule.kind} ${named}`;
       byWords.set(what, (byWords.get(what) || []).concat(box.dataset.name));
     }
     return [...byWords].map(([what, names]) => `missing ${what} (${names.join(" & ")})`);
@@ -1636,7 +1652,7 @@
   const AUTOTAG_EXTS = ["png", "jpg", "jpeg", "webp", "gif"];
   const KIND_NAMES = { furry: "furry tagger", anime: "anime tagger" };
   const MSG_NOT_IMAGE = "Auto-Tag works with images (PNG, JPEG, WebP, GIF first frame).";
-  const MSG_NO_APP = "Could not reach the local app. Is it still running?";
+  const MSG_NO_APP = "Can't reach the app. Is its window still open? If not, start it again.";
   let autotagStatus = null;      // the last /autotag/status reply
   const autotagResults = {};     // kind -> {imageKey, tags}: reused by the other furry boxes
   const autotagPending = {};     // kind -> promise of a result (download and/or run)
@@ -1733,7 +1749,7 @@
     return body;
   }
   async function autotagPost(url, data) {
-    const body = await postForm(url, data);  // throws "Could not reach the local app…"
+    const body = await postForm(url, data);  // throws MSG_NO_APP
     if (body.errors) throw new Error(String(body.errors[0]));
     return body;
   }
@@ -1950,6 +1966,7 @@
     const added = [];
     let already = 0;
     let over = 0;
+    const wasEmpty = have.size === 0;
     const learned = result.tags.map((t) => learnKind(family, t.name, t.category)).some(Boolean);
     for (const t of result.tags) {
       const written = comma ? t.name.replace(/_/g, " ") : t.name;
@@ -1977,9 +1994,12 @@
     }
     const parts = [`Added ${plural(added.length, "new tag")}`];
     if (already) parts.push(`${already} ${already === 1 ? "was" : "were"} already there`);
-    let line = parts.join("; ") + ". Your own tags were kept. Auto-Tag can be wrong, so check " +
-      "tags before posting; the least certain are at the end.";
-    if (over) line += ` ${over} more were left out (the limit is ${max}).`;
+    let line = parts.join("; ") + (wasEmpty ? "." : ". Your own tags were kept.") +
+      " Auto-Tag can be wrong, so check tags before posting; the least certain are at the end.";
+    if (over) {
+      line += over === 1 ? ` The least certain one was left out (the limit is ${max}).`
+        : ` The ${over} least certain were left out (the limit is ${max}).`;
+    }
     showAutotag(family, { title: "Auto-tagging complete.", lines: [line],
                           actions: [["Undo", () => undoAutotag(family), true]] });
   }
@@ -2117,11 +2137,12 @@
         credentials: "same-origin",
       });
     } catch {
-      throw new Error("Could not reach the local app. Is it still running?");
+      throw new Error(MSG_NO_APP);
     }
     let body = null;
     try { body = await response.json(); } catch { body = null; }
-    if (!body) throw new Error(`Unexpected response from the local app (HTTP ${response.status}).`);
+    if (!body) throw new Error(`The app had a problem (HTTP ${response.status}). Try again; if it ` +
+                                "keeps happening, restart the app.");
     return body;
   }
 
